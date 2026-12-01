@@ -14,7 +14,7 @@ The build that's on the Xbox, reproduced from the repository in one command. Eve
 
 ## Build
 
-Since 2026-11-22 the command's `default.xbe` differs from the release's in the 17-game cave (an out-of-range short jump on an error path, fixed; findings §15). Every data file is unchanged.
+Since 2026-11-22 the command's `default.xbe` differs from the release's in the 17-game cave (an out-of-range short jump on an error path, fixed; findings §15). Since 2026-12-01 the patches' code is also moved out of the header page by default so the same XBE runs on an Xbox 360: the command now gives `a46fad7da86fabba60d2147a334822581d157ede` (7,782,400 bytes), tested on both consoles. Add `--no-xbox360` for the unmoved XBE. Every data file is unchanged.
 
 Needs the stock game folders (`Madden NFL 09 (USA)`, `Madden NFL 07 (USA)` for the radio show, `Madden NFL 2005 (USA)` for progression), the downloads listed in [workflow.md](workflow.md), and the personal art in `custom/` (not committed):
 

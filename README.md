@@ -27,7 +27,7 @@ Fixes and mods for the original-Xbox Madden NFL games, built by reverse-engineer
 | **Custom loading and start screens** (the start screen shows only the middle of its image, and overlays sit in the top corners) | 09 | Working on hardware (bring your own image) |
 | **Dashboard rename** so the modded copy sits next to the stock game | 07–09 | Working on hardware |
 | **Attract-mode demo off** (leaving it hard-locks the console, even on the stock game) | 09 | Timer confirmed on hardware |
-| **Runs on an Xbox 360** (a modded 360's backward compatibility). Opt-in with `--xbox360`, or tick "Also runs on an Xbox 360" in the installer | 09 | The full v1.0 build boots on a hacked 360 and simmed a franchise into the offseason |
+| **Runs on an Xbox 360** (a modded 360's backward compatibility). On by default: one build plays on both consoles (`--no-xbox360` opts out) | 09 | The full v1.0 build boots on a hacked 360 and simmed a franchise into the offseason; the same file works on the original Xbox |
 
 There's nothing here for Madden 06 yet: it has no role system, so the awareness bug can't happen there.
 
@@ -67,16 +67,15 @@ Modding this game by hand means running a dozen scripts in the right order, keep
 
 ## Playing on an Xbox 360
 
-A modded Xbox 360 can play original-Xbox games through its backward compatibility, and stock Madden 09 is one of the games it runs. The modded game runs too, with one tick:
+A modded Xbox 360 can play original-Xbox games through its backward compatibility, and stock Madden 09 is one of the games it runs. The modded game runs too, and every build is made for both consoles by default (**Also runs on an Xbox 360**, under Extras in the installer; `build_all.py --no-xbox360` turns it off):
 
-1. In the installer's mod list, tick **Also runs on an Xbox 360** (under Extras). From the command line it's `build_all.py --xbox360`.
-2. Let it build to a folder on your PC, then copy the whole folder (`default.xbe` and `data`) to your 360 and launch `default.xbe` from your dashboard the way you launch other original-Xbox games.
+1. Let it build to a folder on your PC, then copy the whole folder (`default.xbe` and `data`) to your 360 and launch `default.xbe` from your dashboard the way you launch other original-Xbox games.
 
 The same build still works in xemu.
 
 **Why it needed a fix.** The first try on a 360 stopped at "encountered an error". Sixteen test versions of the game's main file, each changing one thing, narrowed it down: the 360 doesn't mind a modified game, but it refuses to run code from the very start of the file (its header), where several mods kept their extra code. A real Xbox and xemu allow it, so it had never come up. The fix moves that code to the end of the file instead, unchanged, and redirects the jumps into it. With it, the whole build boots on a 360 and a franchise simmed through a season and the playoffs into the offseason with everything working. The details are in [docs/findings.md](docs/findings.md#15-running-on-an-xbox-360-09).
 
-Online play works from a 360 too: a 360 and an original Xbox have played each other through the lobby server, on the same home network so far. Not tried yet: the moved version on an original Xbox (until then, leave the tick off for an Xbox).
+Online play works from a 360 too: a 360 and an original Xbox have played each other through the lobby server, on the same home network so far. The moved version works on an original Xbox too (2026-12-01), so one build serves both.
 
 ## The Tony Bruno Show is back
 

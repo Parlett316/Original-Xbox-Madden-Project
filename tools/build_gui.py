@@ -34,7 +34,7 @@ CHECKS = [
     ('save_unlock', 'Load edited franchise saves', 'game'),
     ('career_room', 'More room for career stats in long franchises', 'game'),
     ('demo_off', 'Turn off the attract demo (leaving it freezes the console)', 'game'),
-    ('xbox360', 'Also runs on an Xbox 360 (backward compatibility)', 'game'),
+    ('xbox360', 'Also runs on an Xbox 360 (backward compatibility; on both consoles)', 'game'),
     ('music', 'Soundtracks from Madden 2005-08 (BGM.dat becomes 756 MB)', 'look'),
     ('radio_show', "Madden 07's Tony Bruno radio show in franchise (229 MB)", 'look'),
     ('commanders_commentary', 'Al Michaels says "Washington" (447 MB; needs the roster)', 'look'),
@@ -53,7 +53,7 @@ PATHS = [
     ('schedule', 'Real year 1 schedule', 'file', 'csv', 'roster', False),
 ]
 PROGRESSIONS = ('performance', 'half', '2005', 'stock')
-DEFAULTS = dict({k: False for k, _, _ in CHECKS}, **{k: '' for k, *_ in PATHS},
+DEFAULTS = dict({k: k == 'xbox360' for k, _, _ in CHECKS}, **{k: '' for k, *_ in PATHS},
                 games=ROOT if os.path.isdir(os.path.join(ROOT, GAME09)) else '',
                 out=os.path.join(ROOT, 'patched', 'gui_build'), title='', progression='stock',
                 year_on=False, year='2026', online_on=False, online_server='', online_name='')
@@ -99,7 +99,9 @@ def command(v):
     elif not v['playoffs7']:
         c.append('--no-playoffs7')
     c.append('--career-room' if v['career_room'] else '--no-career-room')
-    for k in ('modern_kickoff', 'any_number', 'optional_fullback', 'save_unlock', 'radio_show', 'xbox360'):
+    if not v['xbox360']:
+        c.append('--no-xbox360')
+    for k in ('modern_kickoff', 'any_number', 'optional_fullback', 'save_unlock', 'radio_show'):
         if v[k]:
             c.append('--' + k.replace('_', '-'))
     if v['commanders_commentary'] and v['roster']:

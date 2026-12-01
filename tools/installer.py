@@ -190,6 +190,39 @@ def join(*parts):
     return '/' + '/'.join(p.strip('/') for p in parts if p.strip('/'))
 
 
+UNITS = {'': 1, 'B': 1, 'BYTES': 1, 'K': 1 << 10, 'KB': 1 << 10, 'M': 1 << 20, 'MB': 1 << 20, 'G': 1 << 30, 'GB': 1 << 30}
+
+
+def parse_free(reply, avbl=False):
+    """Bytes free from a server reply: '213 1234567' to AVBL, or text like '1,234 MB free' /
+    'free: 1.2 GB' after a LIST; UnleashX ends a LIST with '226 free disk space under this
+    directory : 35.456.499.712'. None if there's no such figure."""
+    if not reply:
+        return None
+    if avbl:
+        m = re.fullmatch(r'213[ -]\s*(\d+)\s*', reply.strip())
+        return int(m.group(1)) if m else None
+    reply = re.sub(r'^\d{3}[ -]', '', reply.strip())      # the reply code isn't a figure
+    num = r'(\d[\d,.]*)\s*(bytes|[KMG]B?|B)?\b'
+    m = (re.search(num + r'\s+(?:bytes\s+)?(?:free|available)', reply, re.I)
+         or re.search(r'(?:free|available)[^\d]{0,40}' + num, reply, re.I))
+    if not m:
+        return None
+    digits, unit = m.group(1).rstrip('.,'), (m.group(2) or '').upper()
+    if UNITS[unit] == 1 or re.fullmatch(r'\d{1,3}([.,])\d{3}(\1\d{3})+', digits):
+        digits = re.sub(r'[.,]', '', digits)    # a byte count: dots or commas only group thousands
+    else:
+        digits = digits.replace(',', '')        # with a unit, a lone dot is a decimal point
+    return int(float(digits) * UNITS[unit])
+
+
+CLUSTER = 64 << 10       # FATX uses 16 KB clusters, more on big F: and G: drives; round up generously
+
+
+def on_disk(size):
+    return -(-size // CLUSTER) * CLUSTER
+
+
 class Xbox:
     def __init__(self, host, user='xbox', password='xbox', port=21):
         self.host, self.user, self.password, self.port = host, user, password, port
@@ -236,8 +269,11 @@ class Xbox:
                 if not self.ftp:
                     self.connect()
                 return fn(self.ftp)
-            except ftplib.error_perm:
-                raise
+            except ftplib.error_perm as e:
+                if not (self.passive and re.match(r'50[02] pasv', str(e), re.I)):
+                    raise
+                self.passive = False            # UnleashX can answer "502 pasv is not implemented"
+                self.ftp.set_pasv(False)
             except (OSError, EOFError, ftplib.Error):
                 if attempt == 2:
                     raise
@@ -334,6 +370,25 @@ class Xbox:
             for n, d, s in self.listdir(parent or '/') or []:
                 if n == name and not d:
                     return s
+            return None
+
+    def free(self, path):
+        """Free bytes on path's drive, or None if the server won't say. Tries AVBL (a draft FTP command
+        some servers have), then a free-space figure in the reply that ends a LIST of the drive."""
+        drive = join(path.strip('/').split('/')[0])
+        try:
+            n = parse_free(self._again(lambda f: f.sendcmd('AVBL ' + drive)), avbl=True)
+            if n is not None:
+                return n
+        except ftplib.Error:
+            pass
+
+        def go(f):
+            f.cwd(drive)
+            return f.retrlines('LIST', lambda _: None)
+        try:
+            return parse_free(self._again(go))
+        except ftplib.Error:
             return None
 
     def upload(self, local, path, progress=None, cancel=None):
@@ -461,6 +516,16 @@ def plan(stock, overlay, hashes, remote_sizes, manifest):
     return want, send, remove
 
 
+SPARE = 16 << 20         # keep this much free beyond the files themselves
+
+
+def space_needed(want, send, remote):
+    """Extra bytes the install takes on the drive while it runs: the files to send less the copies they
+    overwrite, plus a margin (files it removes go only at the end, so they don't count). 0 if it shrinks."""
+    grow = sum(on_disk(want[r][0]) - on_disk(remote.get(r.lower(), 0)) for r in send)
+    return grow + SPARE if grow > 0 else 0
+
+
 def install_game(box, stock, overlay, target, say, busy, progress, cancel, confirm_replace):
     """Make target on the Xbox hold stock + overlay, sending only what isn't already there.
 
@@ -478,6 +543,15 @@ def install_game(box, stock, overlay, target, say, busy, progress, cancel, confi
     want, send, remove = plan(stock, overlay, hashes, remote, manifest)
     hashes.save()
     keep = {k: v for k, v in manifest.items() if k in want and k not in send}
+    busy('Checking free space')
+    need = space_needed(want, send, remote)
+    free = box.free(target)
+    if free is None:
+        say('The Xbox didn\'t say how much space is free, so that isn\'t checked; a full drive shows up '
+            'as a file that won\'t upload completely.')
+    elif need > free:
+        raise RuntimeError(f'Not enough space on drive {target.strip("/").split("/")[0].rstrip(":")}: this needs '
+                           f'{nice(need)} more and {nice(free)} is free. Free some space or choose another drive.')
     box.mkdirs(target)
     box.write(join(target, MANIFEST), write_manifest(keep))
     total = sum(want[r][0] for r in send)
@@ -589,10 +663,10 @@ MODS = [
     ('optional_fullback', 'Extras', 'Teams without a fullback',
      'A team can carry no fullback; a tight end fills in. Partly tested.'),
     ('xbox360', 'Extras', 'Also runs on an Xbox 360',
-     "Tick this if you'll play it on a modded Xbox 360 (backward compatibility). Tested on a 360 and in xemu."),
+     "The same build also plays on a modded Xbox 360 (backward compatibility). Works on both consoles."),
 ]
 RECOMMENDED = {'awareness', 'progression', 'career_room', 'demo_off', 'season17', 'playoffs7', 'modern_kickoff',
-               'any_number', 'roster', 'history', 'commanders_commentary', 'music', 'radio_show'}
+               'any_number', 'roster', 'history', 'commanders_commentary', 'music', 'radio_show', 'xbox360'}
 
 
 def unavailable(key, have, choice):
@@ -723,6 +797,15 @@ class LocalBox:
 
     def delete(self, path):
         os.remove(self._p(path))
+
+    def free(self, path):
+        p = self._p(path)
+        while p and not os.path.isdir(p):
+            p = os.path.dirname(p)
+        try:
+            return shutil.disk_usage(p or '.').free
+        except OSError:
+            return None
 
     def upload(self, local, path, progress=None, cancel=None):
         with open(local, 'rb') as src, open(self._p(path), 'wb') as out:
@@ -1586,7 +1669,7 @@ def selftest():
         check(local_game(stock) == TITLE_09, 'stock 09 folder recognised')
         check(sha1_file(os.path.join(stock, 'default.xbe')) == STOCK_09_SHA1, 'stock 09 SHA-1')
     for k, *_ in MODS:
-        check(k in RECOMMENDED or k in ('save_unlock', 'optional_fullback', 'xbox360'), f'mod {k} has a default')
+        check(k in RECOMMENDED or k in ('save_unlock', 'optional_fullback'), f'mod {k} has a default')
     have = set(ORDER)
     c = {k: k in RECOMMENDED for k, *_ in MODS}
     v = build_values(c, {'title': 'Madden NFL 09 Modded'})
@@ -1645,6 +1728,26 @@ def selftest():
         check(r1[1] == 3 and r2[1] == 0 and sorted(got) == ['data/a.dat', 'data/fe.qkl', 'default.xbe', MANIFEST]
               and open(got['default.xbe'], 'rb').read() == b'modded', 'a modded copy in a folder on this PC')
         check(open(os.path.join(s, 'default.xbe'), 'rb').read() == b'stock', 'the original folder is untouched')
+        full = type('FullBox', (LocalBox,), {'free': lambda self, p: 1 << 20})()
+        globals()['WORK'] = t
+        try:
+            install_game(full, s, o, target + ' 2', quiet, quiet, quiet, None, lambda _: False)
+            refused = False
+        except RuntimeError as e:
+            refused = 'Not enough space' in str(e)
+        finally:
+            globals()['WORK'] = old_work
+        check(refused and not os.path.exists(os.path.join(t, 'Madden09 Modded 2')), 'a full drive is refused before sending')
+    check(parse_free('213 123456789', avbl=True) == 123456789 and parse_free('500 unknown', avbl=True) is None
+          and parse_free('226 Transfer complete. 1,234 MB free') == 1234 << 20
+          and parse_free('226 Free space: 2.5 GB') == int(2.5 * (1 << 30))
+          and parse_free('226 98765 bytes free') == 98765 and parse_free('226 Transfer complete.') is None
+          and parse_free('226 free disk space under this directory : 35.456.499.712') == 35456499712,
+          'free space read from server replies')
+    want = {'a': (100, 'h', ''), 'b': (CLUSTER * 3, 'h', '')}
+    check(space_needed(want, ['a', 'b'], {}) == CLUSTER * 4 + SPARE
+          and space_needed(want, ['b'], {'b': CLUSTER * 3}) == 0
+          and space_needed(want, ['b'], {'b': 5}) == CLUSTER * 2 + SPARE, 'space needed counts overwritten copies')
     found = find_local_games(extra=[ROOT])
     if os.path.isdir(stock):
         check(any(os.path.normcase(d) == os.path.normcase(stock) for d, _ in found), 'finds Madden on this PC')
@@ -1655,4 +1758,23 @@ def selftest():
 if __name__ == '__main__':
     if '--selftest' in sys.argv:
         sys.exit(0 if selftest() else 1)
+    if '--ftp-probe' in sys.argv:
+        # read-only: what the Xbox's FTP server says about free space (python installer.py --ftp-probe IP [DRIVE])
+        a = sys.argv[sys.argv.index('--ftp-probe') + 1:]
+        box = Xbox(a[0])
+        print(box.connect())
+        drive = join(a[1] if len(a) > 1 else 'E')
+        for c in ('SYST', 'FEAT', 'HELP', 'AVBL ' + drive, 'STAT ' + drive, 'SITE FREE', 'SITE DF'):
+            try:
+                print(c, '->', box.ftp.sendcmd(c))
+            except ftplib.Error as e:
+                print(c, '-> error', e)
+        for p in ('/', drive):
+            box.ftp.cwd(p)
+            lines = []
+            print('LIST', p, '->', box.ftp.retrlines('LIST', lines.append))
+            print('\n'.join('  ' + ln for ln in lines[:10]))
+        print('free() says', box.free(drive))
+        box.close()
+        sys.exit(0)
     gui()

@@ -59,9 +59,11 @@ Usage:
                      offline play is unchanged). Same build on every box that plays together.
   --online-name NAME this box's name in the lobby (1-15 letters, digits, _ or -; default Player<n>)
   --online-lag-tolerant  never end a game for lag (only for playing an xemu box, which stalls)
-  --xbox360          also run on an Xbox 360 (backward compatibility): the patches' code moves out
-                     of the XBE's header page, which the 360 won't run, to the end of the last
-                     section (patches/xbox360.py, the last default.xbe step)
+  --no-xbox360       keep the patches' code in the XBE's header page. By default it moves to the
+                     end of the last section so the same build also runs on an Xbox 360
+                     (backward compatibility won't run header-page code; patches/xbox360.py, the
+                     last default.xbe step). Works on both consoles (2026-12-01). --xbox360 is
+                     still accepted.
 
 Steps: awareness fix + rename, roster, 17-game season, music, progression, screens, demo, logo, commentary, kickoff, radio show, online, Xbox 360, then
 fe.qkl/game.qkl are re-synced from every changed file. Copy the overlay over a
@@ -128,7 +130,8 @@ def main():
     ap.add_argument('--online')
     ap.add_argument('--online-name')
     ap.add_argument('--online-lag-tolerant', action='store_true')
-    ap.add_argument('--xbox360', action='store_true')
+    ap.add_argument('--xbox360', action='store_true', default=True)
+    ap.add_argument('--no-xbox360', dest='xbox360', action='store_false')
     ap.add_argument('--career-room', action='store_true', default=None)
     ap.add_argument('--no-career-room', dest='career_room', action='store_false')
     a = ap.parse_args()

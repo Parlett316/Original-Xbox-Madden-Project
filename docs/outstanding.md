@@ -5,7 +5,7 @@ A running checklist of what's still open, so work can pick up in a new chat. Las
 ## Waiting on an Xbox test
 
 **Xbox 360 (2026-11-22).** The 360's backward-compatibility emulator won't run code in the XBE's header page, where six patches keep their caves ([findings §15](findings.md#15-running-on-an-xbox-360-09)). `build_all.py --xbox360` (`patches/xbox360.py`, also a tick in `build_gui.py` and the installer) moves them to the end of `.XTLID`. The v1.0 XBE moved this way boots on the user's hacked 360 and simmed a franchise into the offseason with everything working; it reaches the main menu in xemu. `patched/x360_test/` holds the 17 test XBEs.
-- [ ] **The moved XBE on the original Xbox** (a franchise week, the radio show, a kickoff touchback). If it works, make `--xbox360` the default so one build runs on both.
+- [x] **The moved XBE on the original Xbox (the user, 2026-12-01):** `test17_v1_moved` works there. The move is now the default in `build_all.py`, the build window and the installer (`--no-xbox360` opts out). The release command's XBE steps, rebuilt with the move, give that exact file (`a46fad7d…`).
 - [x] **Online play on the 360 (the user, 2026-11-22):** the 360 (`patched/online_remmy_360/default.xbe`: the online build moved for the 360, server `md09.duckdns.org`, name RemmyRock) played an online game against the user's original Xbox, both on the home LAN, through the Unraid lobby server. Over the internet is still untried.
 - `season17.py`'s error exit was a short jump out of range (findings §15); now a near jump, so the release command's `default.xbe` no longer matches v1.0's byte for byte (the 17-game cave only).
 
@@ -24,7 +24,8 @@ A running checklist of what's still open, so work can pick up in a new chat. Las
 - Not in the installer: online play (`--online`). It waits until play over the internet (WAN) works, so a newcomer doesn't also have to run a lobby server at home (the user, 2026-11-22).
 - [x] **A full build from a fresh download (the user, 2026-11-22):** the GitHub ZIP, the recommended mods without music or radio, into `C:\games\Madden NFL 09 Modded`: ratings (after the retry fix), 1,811 photos (151 players have none on EA's site), 127 coach photos, nflverse stats, the build and all 113 files copied and checked. The two report CSVs were copied too; they now stay on the PC and the next run removes them.
 - [ ] **Play that copy** in xemu or on the Xbox.
-- [ ] **Free space:** nothing checks that the Xbox has room for the 2 GB+ folder; a full drive shows up as a file that won't upload completely.
+- [x] **Free space (2026-12-01):** before sending, `install_game` adds up the files to send less the copies they overwrite (each rounded to 64 KB, plus 16 MB spare) and refuses if the drive has less free. A PC folder uses `shutil.disk_usage`. UnleashX has no `AVBL`, `STAT` or `SITE` (all `502`) but ends a LIST with `226 free disk space under this directory : 35.456.499.712` (dots group thousands), which `Xbox.free` reads; on the user's Xbox it gave F: 35.5 GB and E: 4.7 GB (read-only). Another server that gives no figure gets a warning and the old behaviour. `--ftp-probe IP DRIVE` prints a server's replies.
+- **UnleashX answered `502 pasv is not implemented` (2026-12-01),** though passive listings worked on 2026-11-22. A `502` to PASV now switches the installer to active mode (the PC must accept the incoming data connection). The Xbox's address is now 192.168.1.149.
 
 **Release v1.0 (2026-11-20).** [release.md](release.md) has the command, which reproduces every file on the Xbox byte for byte, and the install list. Tagged `v1.0`. Next: play it as a long franchise on the Xbox (years 5 to 10, a user-run team).
 
