@@ -3,9 +3,13 @@
     python pine.py read32 <addr> [count]      # words from EE RAM
     python pine.py dump <addr> <len> <out.bin>
     python pine.py watch <addr> [count] [seconds] [interval]   # print the words whenever they change
+    python pine.py write32 <addr> <word> [word ...]
+    python pine.py poke-elf <patched ELF> <VA>:<len> [...]      # copy code from an ELF into RAM
+                                                    # (e.g. a patch, after loading a save state)
 
 PINE is PCSX2's IPC protocol: a request is u32 total size, u8 opcode, arguments; a reply is
-u32 total size, u8 result (0 = ok), data. Opcodes used: 0 read8, 2 read32, 3 read64.
+u32 total size, u8 result (0 = ok), data. Opcodes used: 0 read8, 2 read32, 3 read64, 6 write32.
+PS2 ELF VAs here assume the SLUS layout (file offset + 0xFF000).
 """
 import socket
 import struct
@@ -41,6 +45,14 @@ class Pine:
     def read64(self, addr):
         return struct.unpack('<Q', self._call(struct.pack('<BI', 3, addr)))[0]
 
+    def write32(self, addr, value):
+        self._call(struct.pack('<BII', 6, addr, value))
+
+    def write(self, addr, data):
+        assert addr % 4 == 0 and len(data) % 4 == 0
+        for i in range(0, len(data), 4):
+            self.write32(addr + i, struct.unpack_from('<I', data, i)[0])
+
     def read(self, addr, n):
         out = bytearray()
         for a in range(addr, addr + n, 8):
@@ -69,5 +81,17 @@ if __name__ == '__main__':
                 last = words
             if step:
                 time.sleep(step)
+    elif cmd == 'write32':
+        addr = int(a[0], 0)
+        for i, w in enumerate(a[1:]):
+            p.write32(addr + 4 * i, int(w, 16))
+    elif cmd == 'poke-elf':
+        elf = open(a[0], 'rb').read()
+        for spec in a[1:]:
+            va, n = (int(x, 0) for x in spec.split(':'))
+            data = elf[va - 0xFF000:va - 0xFF000 + n]
+            p.write(va, data)
+            assert p.read(va, n) == data, f'readback differs at {va:#x}'
+            print(f'{va:#x}: {n} bytes written')
     else:
         raise SystemExit(__doc__)

@@ -86,6 +86,7 @@ Start with [docs/outstanding.md](docs/outstanding.md) (what's open right now) an
 - **Working on hardware, the default with `--roster`:** coach ratings handed out by rank (`roster/coach_ratings.py`), and real coaching histories and 1999-2025 team records (`roster/coach_history.py`, with `--year 2026 --schedule`; otherwise the old rows are cleared) (2026-11-20).
 - **Working on a hacked Xbox 360 and the original Xbox, now the default:** the patches' code moved out of the XBE's header page (`patches/xbox360.py`; `--no-xbox360` opts out). v1.0 moved boots on the 360 and simmed a franchise into the offseason (2026-11-22); online against the original Xbox on the LAN works. The same XBE (`a46fad7d…`, which the release command now produces) works on the original Xbox (the user, 2026-12-01).
 - **Built, not tested:** the 07/08 awareness XBEs.
+- **Working on PS2 09 (PCSX2):** the awareness fix (`madden_awareness_fix.py` on `SLUS_217.70`; docs/findings.md §1). The user simmed a franchise and played a game on test 3 (2026-12-05).
 - **Tested in xemu only, off by default:** modern tries (`--modern-try`, `patches/try_spot.py`): an extra point is kicked from the 15, a two-point try from the 2, decided by the offense's called play (CPU too). Test XBE: `patched/try_test/default.xbe`.
 - **Tested in xemu only:** a franchise reaches year 10 with no stuck week. `PLAY` stays flat, and full stat tables drop the oldest season (docs/findings.md §11).
 

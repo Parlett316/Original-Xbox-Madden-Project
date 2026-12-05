@@ -24,6 +24,19 @@ needs a softmodded/modchipped console or an emulator.
 
 Usage: python madden_awareness_fix.py <original default.xbe> <output .xbe>
 The game is identified by its .text digest; any other build is refused.
+
+PS2 Madden 09 (SLUS_217.70, USA) gets the same two fixes when given its ELF:
+       python madden_awareness_fix.py <SLUS_217.70> <output SLUS_217.70>
+  Fix 1: the role pass's slot clear (jal 0x81a960 at 0x198950, the twin of
+         the Xbox 0x3e1ce5) calls a 27-instruction stub in the zero padding
+         after .vutext (0x88b110) that reverses the displaced role's bonuses
+         (0x199300 self, 0x199538 teammates, remove = 1) and then makes the
+         original update call.
+  Fix 2: the PS2's teammate handlers share one add-and-clamp helper
+         (0x1974c0). Its "sltiu <100 else 99" becomes signed (slti), and its
+         update call goes through a 4-instruction stub (zero padding at the end
+         of the front-end code, 0x3d5bf0) that sets a negative result to 0.
+The sites and both caves are checked byte for byte before anything is written.
 """
 import hashlib
 import struct
@@ -121,8 +134,108 @@ def matches(data, pattern):
     return len(data) == len(pattern) and all(p == ord('?') or p == d for d, p in zip(data, pattern))
 
 
+# --- PS2 Madden 09 (MIPS R5900 ELF; VA = file offset + 0xFF000) ---------------
+PS2_BASE = 0xFF000
+PS2_DBEXEC = 0x81A960          # the DB exec routine: (0, query, a2.., a3.., t0..)
+PS2_UPDATE_QUERY = 0x117B48    # "update PLAY set ? = ? where PGID = ?"
+PS2_SLOT_JAL = 0x198950        # role pass: clear PROL/PRL2 (field in $s2)
+PS2_REMOVE_SELF, PS2_REMOVE_TEAM = 0x199300, 0x199538   # (role, player, remove)
+PS2_CLAMP_SLTIU, PS2_CLAMP_JAL = 0x197528, 0x197534
+PS2_SLOT_CAVE, PS2_CLAMP_CAVE = 0x88B110, 0x3D5BF0
+PROL = 0x4C4F5250              # 'PROL' as the game builds it (lui 0x4c4f / ori 0x5250)
+ZERO, V0, A0, A1, A2, A3, T0, S2, SP, RA = 0, 2, 4, 5, 6, 7, 8, 18, 29, 31
+
+
+def _i(op, rs, rt, imm):
+    return (op << 26) | (rs << 21) | (rt << 16) | (imm & 0xFFFF)
+
+
+def _r(rs, rt, rd, funct):
+    return (rs << 21) | (rt << 16) | (rd << 11) | funct
+
+
+def _jal(t):
+    return (3 << 26) | ((t >> 2) & 0x3FFFFFF)
+
+
+def _j(t):
+    return (2 << 26) | ((t >> 2) & 0x3FFFFFF)
+
+
+def ps2_slot_cave():
+    """Entered by jal from 0x198950 with $s2 = 'PROL' or 'PRL2'; the caller's frame
+    holds the player's roles at 0($sp) (PROL) and 4($sp) (PRL2) and the player at
+    0x24($sp). Reverse the displaced role's bonuses, then make the original call."""
+    F = 0x10                                     # our frame; caller's sp = ours + F
+    c = [
+        _i(9, SP, SP, -F),                       # addiu sp, sp, -0x10
+        _i(0x3F, SP, RA, 0),                     # sd    ra, 0(sp)
+        _i(0xF, 0, V0, PROL >> 16),              # lui   v0, 0x4c4f
+        _i(0xD, V0, V0, PROL & 0xFFFF),          # ori   v0, v0, 0x5250
+        _i(5, S2, V0, 2),                        # bne   s2, v0, +2   (PRL2)
+        _i(0x23, SP, A0, F + 4),                 #  lw   a0, 4(caller sp)   [delay]
+        _i(0x23, SP, A0, F + 0),                 # lw    a0, 0(caller sp)   (PROL)
+        _i(9, ZERO, V0, 0x2D),                   # addiu v0, zero, 0x2d     (no role)
+        _i(4, A0, V0, 8),                        # beq   a0, v0, done
+        _i(0x2B, SP, A0, 8),                     #  sw   a0, 8(sp)          [delay]
+        _i(0x23, SP, A1, F + 0x24),              # lw    a1, player
+        _jal(PS2_REMOVE_SELF),                   # jal   remove_self(role, player, 1)
+        _i(9, ZERO, A2, 1),                      #  addiu a2, zero, 1       [delay]
+        _i(0x23, SP, A0, 8),                     # lw    a0, 8(sp)
+        _i(0x23, SP, A1, F + 0x24),              # lw    a1, player
+        _jal(PS2_REMOVE_TEAM),                   # jal   remove_team(role, player, 1)
+        _i(9, ZERO, A2, 1),                      #  addiu a2, zero, 1       [delay]
+        # done: the original call, as set up at 0x198940..0x198954
+        _i(0x37, SP, RA, 0),                     # ld    ra, 0(sp)
+        _i(0x23, SP, T0, F + 0x24),              # lw    t0, player
+        _i(0xF, 0, A1, (PS2_UPDATE_QUERY + 0x8000) >> 16),   # lui a1, hi
+        _i(9, A1, A1, PS2_UPDATE_QUERY & 0xFFFF),           # addiu a1, a1, lo
+        _r(S2, ZERO, A2, 0x2D),                  # move  a2, s2
+        _i(9, ZERO, A3, 0x2D),                   # addiu a3, zero, 0x2d
+        _r(ZERO, ZERO, A0, 0x2D),                # move  a0, zero
+        _j(PS2_DBEXEC),                          # j     dbexec (returns to 0x198958)
+        _i(9, SP, SP, F),                        #  addiu sp, sp, 0x10      [delay]
+    ]
+    return b''.join(struct.pack('<I', w) for w in c)
+
+
+def ps2_clamp_cave():
+    return b''.join(struct.pack('<I', w) for w in (
+        _r(A3, ZERO, V0, 0x2A),                  # slt   v0, a3, zero
+        _r(ZERO, V0, A3, 0x0B),                  # movn  a3, zero, v0
+        _j(PS2_DBEXEC),                          # j     dbexec
+        0,                                       #  nop
+    ))
+
+
+def patch_ps2(b):
+    u32 = lambda va: struct.unpack_from('<I', b, va - PS2_BASE)[0]
+    put = lambda va, w: struct.pack_into('<I', b, va - PS2_BASE, w)
+    want = {PS2_SLOT_JAL: _jal(PS2_DBEXEC), PS2_SLOT_JAL + 4: _i(9, ZERO, A3, 0x2D),
+            0x198948: _r(S2, ZERO, A2, 0x2D),
+            PS2_CLAMP_SLTIU: _i(0xB, A3, V0, 0x64), PS2_CLAMP_JAL: _jal(PS2_DBEXEC),
+            0x197518: _i(9, ZERO, 3, 0x63), 0x197530: _r(3, V0, A3, 0x0A)}
+    for va, w in want.items():
+        assert u32(va) == w, f'unexpected code at {va:#x}: not the stock PS2 Madden 09 SLUS'
+    slot, clamp = ps2_slot_cave(), ps2_clamp_cave()
+    assert len(slot) <= 0x88B180 - PS2_SLOT_CAVE and len(clamp) <= 0x3D5C00 - PS2_CLAMP_CAVE
+    for va, code in ((PS2_SLOT_CAVE, slot), (PS2_CLAMP_CAVE, clamp)):
+        assert not any(b[va - PS2_BASE:va - PS2_BASE + len(code)]), f'cave at {va:#x} is not free'
+        b[va - PS2_BASE:va - PS2_BASE + len(code)] = code
+    put(PS2_SLOT_JAL, _jal(PS2_SLOT_CAVE))
+    put(PS2_CLAMP_SLTIU, _i(0xA, A3, V0, 0x64))  # slti v0, a3, 100
+    put(PS2_CLAMP_JAL, _jal(PS2_CLAMP_CAVE))
+    print('PS2 Madden 09: slot-clear stub %d bytes at %#x (hook %#x); clamp stub at %#x (hook %#x)'
+          % (len(slot), PS2_SLOT_CAVE, PS2_SLOT_JAL, PS2_CLAMP_CAVE, PS2_CLAMP_JAL))
+
+
 def main(src, dst):
     b = bytearray(open(src, 'rb').read())
+    if b[:4] == b'\x7fELF':
+        patch_ps2(b)
+        open(dst, 'wb').write(b)
+        print(f'wrote {dst}')
+        return
     u32 = lambda o: struct.unpack_from('<I', b, o)[0]
     assert b[:4] == b'XBEH', 'not an XBE'
     assert u32(0x104) == BASE
