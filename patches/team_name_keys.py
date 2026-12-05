@@ -1,6 +1,7 @@
 """Point Madden 09's hardcoded team-name lookups at the Commanders (default.xbe).
 
     python team_name_keys.py <in default.xbe> <out default.xbe>
+    python team_name_keys.py <in SLUS_217.70> <out SLUS_217.70>     (PS2)
 
 Some features find a team by its nickname with a query on TEAM.TDNA, using a
 name stored in the XBE. The modern roster renames Washington's TDNA from
@@ -21,6 +22,12 @@ The XBE holds "Redskins" four times, each one a lookup key:
 Each has 12 bytes before the next string, enough for "Commanders" and its
 terminator; the rest is zero-filled. Only use this with a template.dat whose
 modern Washington is named Commanders (roster/build_roster.py).
+
+The PS2 executable (SLUS_217.70, stock) is patched the same way when given instead
+of an XBE. It has the same four lookups, but its compiler merged equal strings: the
+minicamp table (0x1099b8) and the scenario (0x8c0ab8) point at "Redskins" at
+0x107790, the city table's two entries (0x10f68c, 0x10f6a0) at 0x10f3e0. Each string
+has 16 bytes before the next one.
 """
 import os
 import sys
@@ -34,7 +41,27 @@ OLD = b'Redskins'
 NEW = b'Commanders'
 
 
+# PS2: (string VA, its pointers); .text/.data VA = file offset + 0xff000
+PS2_SITES = ((0x107790, (0x1099b8, 0x8c0ab8)), (0x10f3e0, (0x10f68c, 0x10f6a0)))
+PS2_BASE, PS2_ROOM = 0xff000, 16
+
+
+def patch_ps2(buf):
+    for va, refs in PS2_SITES:
+        at = va - PS2_BASE
+        for r in refs:
+            assert buf[r - PS2_BASE:r - PS2_BASE + 4] == va.to_bytes(4, 'little'), f'no pointer at {r:#x}'
+        if buf[at:at + PS2_ROOM] == NEW.ljust(PS2_ROOM, b'\0'):
+            continue
+        assert buf[at:at + PS2_ROOM] == OLD.ljust(PS2_ROOM, b'\0'), f'unexpected bytes at {va:#x}'
+        buf[at:at + PS2_ROOM] = NEW.ljust(PS2_ROOM, b'\0')
+    return buf
+
+
 def patch(path_in):
+    raw = bytearray(open(path_in, 'rb').read())
+    if raw[:4] == b'\x7fELF':
+        return patch_ps2(raw)
     x = XBE(path_in)
     buf = bytearray(x.d)
     for va in SITES:

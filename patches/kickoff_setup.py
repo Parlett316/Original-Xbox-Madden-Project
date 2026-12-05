@@ -28,7 +28,9 @@ mirrored fx__/fy__. +y is downfield, for both teams.
 Run patches/qkl_sync.py afterwards: fe.qkl copies this archive's directory.
 With no options this reproduces the input byte for byte. Changed entries can
 change size, packed and unpacked (COMP), so later entries move; gaps and the
-tail stay as they were.
+tail stay as they were. Entries are rounded the way the stock archive is (0x80
+on the Xbox, 0x40 on the PS2), because the game finds an entry by adding up
+rounded sizes from the last multiple-of-20 entry.
 """
 import os
 import struct
@@ -43,7 +45,6 @@ KICKOFF_SET = 5
 RETURN_SET = 6
 WAIT = 51
 KICK = 45
-ALIGN = 0x80
 KICKER = 0                                  # coverage poso whose script is left alone
 MAX_SCRIPT = (1 << 11) - 1                  # PSAL ids are 11 bits
 DOWNFIELD = 64                              # dir_ and fdir: 256 units a turn
@@ -205,13 +206,31 @@ def edit(raw, ticks, lineup, ball=STOCK_BALL):
     return bytes(buf)
 
 
-def rounded(size):
-    return -(-size // ALIGN) * ALIGN
+def archive_align(buf, entries):
+    """The rounding the game adds entry sizes up with to find an entry (from the last
+    multiple-of-20 entry): 0x80 in the Xbox's GAMEDATA.dat, 0x40 in the PS2's. Read
+    from the stock layout; an entry placed off it is read from the wrong place (on the
+    PS2 its decoder then runs past the end of RAM)."""
+    def misses(align):
+        n = 0
+        for k in range(1, len(entries)):
+            base = k // 20 * 20
+            pos = entries[base][0] + sum(-(-entries[m][1] // align) * align for m in range(base, k))
+            n += pos != entries[k][0]
+        return n
+    best = min((0x40, 0x80), key=misses)
+    assert misses(best) * 4 < len(entries), 'stock layout follows no rounding'
+    return best
+
+
+def rounded(size, align):
+    return -(-size // align) * align
 
 
 def main(src, dst, ticks, lineup, ball=STOCK_BALL):
     buf = open(src, 'rb').read()
     data_at, dir_at, entries, comp = layout(buf)
+    align = archive_align(buf, entries)
     order = sorted(range(len(entries)), key=lambda n: entries[n][0])
     out = bytearray(buf[:data_at + entries[order[0]][0]])
     new_dir = list(entries)
@@ -236,7 +255,7 @@ def main(src, dst, ticks, lineup, ball=STOCK_BALL):
         assert lzh1emu.decompress(packed, len(new))[0] == new
         new_dir[n] = (new_off, len(packed))
         new_comp[n] = (comp[n][0], len(new))
-        out += packed + bytes(rounded(len(packed)) - len(packed)) + slot[rounded(size):]
+        out += packed + bytes(rounded(len(packed), align) - len(packed)) + slot[rounded(size, align):]
         changed += 1
     comp_at = comp_position(out)
     for n, (pair, cpair) in enumerate(zip(new_dir, new_comp)):
