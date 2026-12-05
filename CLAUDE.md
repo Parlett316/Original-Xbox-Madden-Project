@@ -40,6 +40,7 @@ Start with [docs/outstanding.md](docs/outstanding.md) (what's open right now) an
 | The year the game counts from (stock 2008) | `patches/year_base.py` (`build_all.py --year 2026`) |
 | One-off custom players (name, size, photo) | `roster/custom_players.py` with a personal spec in `custom/` (never committed) |
 | Test a build in xemu | `tools/make_xiso.py`, `tools/xemu.py` (boot, keys, screenshots, QMP, gdb) and docs/workflow.md ("Testing in xemu") |
+| Where a try is snapped (extra point from the 15, two-point try from the 2) | `patches/try_spot.py` (`build_all.py --modern-try`; docs/findings.md §8) |
 | A team's menu logo and helmet | `patches/team_logo.py`, `patches/team_helmet.py` (`build_all.py --commanders-logo`, art in `custom/`) |
 | What the announcers call a team | `patches/commentary_team.py` (`build_all.py --commanders-commentary`; docs/findings.md §10) |
 | Playbooks: formations, player spots, assignment scripts | `patches/kickoff_setup.py` (unpack, edit and repack `GAMEDATA.dat`), `tools/play_scripts.py` (docs/findings.md §7) |
@@ -49,6 +50,7 @@ Start with [docs/outstanding.md](docs/outstanding.md) (what's open right now) an
 | Find the same function or global in another year's XBE | `tools/xmatch.py`, `tools/xglobal.py`, `tools/xcallers.py`, `tools/xrefs.py`, `tools/xqueries.py` |
 | Online play without Xbox Live (work in progress) | `patches/online.py` (XBE: syslink, server address, XNet filters, roster check), `tools/aries_server.py` (EA lobby and messenger server), `tools/online_test.py` (server + two xemu boxes in one command; skill `online-test`), `tools/xkeys.py` (protocol tags, keys a parser reads; skill `xbe-protocol-recon`), `tools/online_state.py` (game link, heaps, bugcheck over gdb), `tools/npcap_capture.py` (packets between LAN boxes), docs/findings.md §14 |
 | Run a build on an Xbox 360 (backward compatibility) | `patches/xbox360.py` (on by default, `build_all.py --no-xbox360` opts out; the 360 won't run header-page code, docs/findings.md §15) |
+| PS2 Madden 09 (`SLUS_217.70` in `PS2 Data/`, for a PS2 modder) | `tools/ps2dis.py` (MIPS disassembly, callers, float constants, `$gp`; docs/findings.md §8) |
 | Watch or drive a running game in xemu | `tools/xemu_call.py` (make it call a function), `tools/xemu_watch.py` (log when addresses are reached; `--stack` for a rough backtrace), `tools/spch_trace.py` (speech events) |
 
 ## Environment notes
@@ -84,6 +86,7 @@ Start with [docs/outstanding.md](docs/outstanding.md) (what's open right now) an
 - **Working on hardware, the default with `--roster`:** coach ratings handed out by rank (`roster/coach_ratings.py`), and real coaching histories and 1999-2025 team records (`roster/coach_history.py`, with `--year 2026 --schedule`; otherwise the old rows are cleared) (2026-11-20).
 - **Working on a hacked Xbox 360 and the original Xbox, now the default:** the patches' code moved out of the XBE's header page (`patches/xbox360.py`; `--no-xbox360` opts out). v1.0 moved boots on the 360 and simmed a franchise into the offseason (2026-11-22); online against the original Xbox on the LAN works. The same XBE (`a46fad7d…`, which the release command now produces) works on the original Xbox (the user, 2026-12-01).
 - **Built, not tested:** the 07/08 awareness XBEs.
+- **Tested in xemu only, off by default:** modern tries (`--modern-try`, `patches/try_spot.py`): an extra point is kicked from the 15, a two-point try from the 2, decided by the offense's called play (CPU too). Test XBE: `patched/try_test/default.xbe`.
 - **Tested in xemu only:** a franchise reaches year 10 with no stuck week. `PLAY` stays flat, and full stat tables drop the oldest season (docs/findings.md §11).
 
 ## Things that cost time before (avoid repeating)

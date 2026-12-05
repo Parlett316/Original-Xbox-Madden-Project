@@ -29,6 +29,7 @@ CHECKS = [
     ('season17', '17-game season, 18 weeks, 3 preseason games', 'game'),
     ('playoffs7', '7-team playoffs (needs the 17-game season)', 'game'),
     ('modern_kickoff', 'Modern kickoff: ball on the 35, hybrid lineup, touchbacks to the 35', 'game'),
+    ('modern_try', 'Modern tries: extra points from the 15, two-point tries from the 2', 'game'),
     ('any_number', 'Any jersey number at any position, and uncapped free agents', 'game'),
     ('optional_fullback', 'A team can carry no fullback', 'game'),
     ('save_unlock', 'Load edited franchise saves', 'game'),
@@ -75,11 +76,11 @@ def my_files():
 PRESETS = {
     'Screens only': lambda: dict(OFF),
     'Modern rules': lambda: dict(OFF, awareness=True, season17=True, playoffs7=True, modern_kickoff=True,
-                                 any_number=True, career_room=True),
+                                 modern_try=True, any_number=True, career_room=True),
     'Fixes, no roster': lambda: dict(OFF, awareness=True, demo_off=True, progression='performance',
                                      title='Madden NFL 09 Modded'),
     'Everything': lambda: dict(OFF, **my_files(), awareness=True, season17=True, playoffs7=True,
-                               modern_kickoff=True, any_number=True, demo_off=True, music=True,
+                               modern_kickoff=True, modern_try=True, any_number=True, demo_off=True, music=True,
                                radio_show=True, year_on=True, career_room=True, progression='performance',
                                title='Madden NFL 09 Modded'),
 }
@@ -101,7 +102,7 @@ def command(v):
     c.append('--career-room' if v['career_room'] else '--no-career-room')
     if not v['xbox360']:
         c.append('--no-xbox360')
-    for k in ('modern_kickoff', 'any_number', 'optional_fullback', 'save_unlock', 'radio_show'):
+    for k in ('modern_kickoff', 'modern_try', 'any_number', 'optional_fullback', 'save_unlock', 'radio_show'):
         if v[k]:
             c.append('--' + k.replace('_', '-'))
     if v['commanders_commentary'] and v['roster']:
@@ -157,7 +158,7 @@ def problems(v):
 def notes(v):
     """Things the build will do that the ticks don't say."""
     n = []
-    xbe = any(v[k] for k in ('season17', 'modern_kickoff', 'any_number', 'optional_fullback', 'save_unlock',
+    xbe = any(v[k] for k in ('season17', 'modern_kickoff', 'modern_try', 'any_number', 'optional_fullback', 'save_unlock',
                              'radio_show', 'year_on', 'roster', 'online_on'))
     if not v['awareness'] and xbe:
         n.append('The awareness fix stays in: the other default.xbe patches are built on it.')

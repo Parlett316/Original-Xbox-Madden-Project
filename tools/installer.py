@@ -644,6 +644,8 @@ MODS = [
      'Seven teams per conference make the playoffs; only the top seed gets a bye.'),
     ('modern_kickoff', 'Modern NFL rules', 'Modern kickoff',
      'Kick from the 35, the new lineup, touchbacks to the 35, out of bounds to the 40.'),
+    ('modern_try', 'Modern NFL rules', 'Modern extra points',
+     'Extra points are kicked from the 15; two-point tries stay on the 2. Not yet tested on an Xbox.'),
     ('any_number', 'Modern NFL rules', 'Any jersey number',
      'Give any player any number in the edit screen. Free agents are no longer capped at 80 overall.'),
     ('roster', 'Today\'s rosters (downloads about 300 MB)', '2026 rosters with photos',
@@ -689,7 +691,7 @@ def unavailable(key, have, choice):
 def build_values(choice, extras):
     """build_gui's dict of choices for build_all.py."""
     v = dict(bg.DEFAULTS, games=GAMES_DIR, out=OUT)
-    for k in ('awareness', 'season17', 'playoffs7', 'modern_kickoff', 'any_number', 'optional_fullback',
+    for k in ('awareness', 'season17', 'playoffs7', 'modern_kickoff', 'modern_try', 'any_number', 'optional_fullback',
               'save_unlock', 'career_room', 'demo_off', 'music', 'radio_show', 'commanders_commentary', 'xbox360'):
         v[k] = bool(choice.get(k))
     v['commanders_commentary'] = v['commanders_commentary'] and bool(choice.get('roster'))
@@ -1669,7 +1671,7 @@ def selftest():
         check(local_game(stock) == TITLE_09, 'stock 09 folder recognised')
         check(sha1_file(os.path.join(stock, 'default.xbe')) == STOCK_09_SHA1, 'stock 09 SHA-1')
     for k, *_ in MODS:
-        check(k in RECOMMENDED or k in ('save_unlock', 'optional_fullback'), f'mod {k} has a default')
+        check(k in RECOMMENDED or k in ('save_unlock', 'optional_fullback', 'modern_try'), f'mod {k} has a default')
     have = set(ORDER)
     c = {k: k in RECOMMENDED for k, *_ in MODS}
     v = build_values(c, {'title': 'Madden NFL 09 Modded'})

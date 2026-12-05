@@ -48,6 +48,8 @@ Usage:
   --modern-kickoff   kick from the 35 with the NFL's hybrid lineup, everyone held until the
                      receiving team touches the ball; touchbacks to the 35, out of bounds to
                      the receiving 40 (default.xbe and GAMEDATA.dat)
+  --modern-try       extra points kicked from the 15, two-point tries from the 2
+                     (the ball moves when the offense calls its play; default.xbe)
   --any-number       the edit screen offers any jersey number, 0-99, at any position
                      (rookies and signings still get traditional numbers)
   --radio-show       Madden 07's Tony Bruno radio show in the franchise menus, once per week
@@ -124,6 +126,7 @@ def main():
     ap.add_argument('--commanders-logo')
     ap.add_argument('--commanders-commentary', action='store_true')
     ap.add_argument('--modern-kickoff', action='store_true')
+    ap.add_argument('--modern-try', action='store_true')
     ap.add_argument('--any-number', action='store_true')
     ap.add_argument('--year', type=int)
     ap.add_argument('--radio-show', action='store_true')
@@ -136,7 +139,7 @@ def main():
     ap.add_argument('--no-career-room', dest='career_room', action='store_false')
     a = ap.parse_args()
     a.playoffs7 = a.playoffs7 and a.season17   # 7 teams need the 17-game season
-    if not a.awareness and (a.season17 or a.save_unlock or a.optional_fullback or a.roster or a.modern_kickoff
+    if not a.awareness and (a.season17 or a.save_unlock or a.optional_fullback or a.roster or a.modern_kickoff or a.modern_try
                             or a.any_number or a.year or a.radio_show):
         print('the other default.xbe patches use the header page the awareness fix maps: keeping the fix')
         a.awareness = True
@@ -170,6 +173,8 @@ def main():
         run(os.path.join(P, 'team_name_keys.py'), xbe, xbe)
     if a.modern_kickoff:                  # ball on the 35, touchbacks and out of bounds
         run(os.path.join(P, 'kickoff_spot.py'), xbe, xbe)
+    if a.modern_try:                      # kicks from the 15, two-point tries from the 2
+        run(os.path.join(P, 'try_spot.py'), xbe, xbe)
     if a.any_number:
         run(os.path.join(P, 'any_number.py'), xbe, xbe)
     if a.year:                            # years count from this one instead of 2008
