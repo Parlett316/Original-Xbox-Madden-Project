@@ -10,9 +10,11 @@ The window has four steps:
      for C:\Games\Madden09), or the Xbox's hard drive over FTP (UnleashX, Avalaunch, XBMC; user and
      password usually xbox/xbox). Madden 09 must be the untouched original (its default.xbe is checked
      against the stock SHA-1). Madden 2005-08 are optional, from either place, and unlock the music,
-     the radio show and progression.
+     the radio show and progression. Or the PS2 version: a disc image of the US disc (its SLUS_217.70
+     is checked against the stock SHA-1); disc images of its size are looked for too.
   2. What mods? Plain words; a mod that needs another Madden year or the roster says so.
-  3. Mod it: choose the destination (a new folder on the Xbox, or on this PC) and press one button.
+  3. Mod it: choose the destination (a new folder on the Xbox, or on this PC; for the PS2, a new disc
+     image, built by tools/build_ps2.py with the mods the PS2 has so far) and press one button.
      It copies the games it needs from the Xbox, downloads the EA ratings and photos, coach photos and
      nflverse stats, runs tools/build_all.py with the same arguments the build window (tools/build_gui.py)
      uses, then makes the destination hold the whole modded game, checking every file's size. A list of
@@ -39,6 +41,7 @@ import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import build_gui as bg  # noqa: E402  (choices -> build_all.py arguments, and the checks)
+import build_ps2  # noqa: E402  (PS2 disc images: the stock check)
 
 ROOT = bg.ROOT
 WORK = os.path.join(ROOT, 'installer_files')
@@ -671,9 +674,25 @@ RECOMMENDED = {'awareness', 'progression', 'career_room', 'demo_off', 'season17'
                'any_number', 'roster', 'history', 'commanders_commentary', 'music', 'radio_show', 'xbox360'}
 
 
-def unavailable(key, have, choice):
+# PS2 Madden 09 (tools/build_ps2.py): the mods that work there, and what's different about them
+PS2_MODS = {'awareness', 'progression', 'career_room', 'demo_off', 'modern_kickoff', 'roster', 'history'}
+PS2_NOTES = {
+    'roster': 'On the PS2: no photos yet.',
+    'history': 'On the PS2: the stats only; the schedule and years need code not ported yet.',
+    'modern_kickoff': 'On the PS2: the new lineup only; the ball stays on the 30.',
+    'demo_off': 'On the PS2 the demo is only delayed by a day, like on the Xbox; not tried on a PS2 yet.',
+}
+PS2_RECOMMENDED = {'awareness', 'progression', 'career_room', 'demo_off', 'roster', 'history'}
+PS2_WORK = os.path.join(WORK, 'ps2_build')
+
+
+def unavailable(key, have, choice, ps2=False):
     """Why a mod can't be chosen right now, or None."""
     name = lambda tid: GAMES[tid][0].replace(' (USA)', '')
+    if ps2 and key not in PS2_MODS:
+        return 'not on the PS2 yet'
+    if ps2 and key == 'modern_kickoff' and TITLE_09 not in have:
+        return 'on the PS2 it also needs the Xbox Madden NFL 09, whose code packs the playbooks'
     if key == 'progression' and 0x4541004d not in have:
         return f'needs {name(0x4541004d)}'
     if key == 'music':
@@ -708,6 +727,39 @@ def build_values(choice, extras):
     return v
 
 
+def data_file(game_dir, name):
+    """A file in a game's data folder, whatever the case of the names (build_all.game_file)."""
+    for sub in ('data', 'DATA', 'Data'):
+        d = os.path.join(game_dir, sub)
+        if os.path.isdir(d):
+            for f in os.listdir(d):
+                if f.lower() == name.lower():
+                    return os.path.join(d, f)
+    return None
+
+
+def ps2_command(choice, iso, out, have=()):
+    """tools/build_ps2.py's arguments for these choices. `have`: the Xbox games in GAMES_DIR."""
+    args = ['--iso', iso, '--out', out, '--work', PS2_WORK]
+    if not choice.get('awareness'):
+        args.append('--no-awareness')
+    if choice.get('roster'):
+        args += ['--roster', os.path.join(DL, 'ea_ratings.json')]
+        if choice.get('history'):
+            args += ['--player-stats', os.path.join(DL, 'nflverse_stats')]
+    if choice.get('progression') and 0x4541004d in have:
+        args += ['--progression', 'performance', '--madden2005',
+                 data_file(os.path.join(GAMES_DIR, GAMES[0x4541004d][0]), 'STREAMEDDATA.DB')
+                 or os.path.join(GAMES_DIR, GAMES[0x4541004d][0], 'DATA', 'STREAMEDDATA.DB')]
+    if not choice.get('career_room'):
+        args.append('--no-career-room')
+    if not choice.get('demo_off'):
+        args += ['--demo-delay', '0']
+    if choice.get('modern_kickoff') and TITLE_09 in have:
+        args += ['--kickoff-lineup', '--xbe', os.path.join(GAMES_DIR, GAMES[TITLE_09][0], 'default.xbe')]
+    return args
+
+
 # ---------------------------------------------------------------- finding games on this PC
 
 SKIP_DIRS = {'windows', 'program files', 'program files (x86)', 'programdata', '$recycle.bin', 'appdata',
@@ -715,9 +767,10 @@ SKIP_DIRS = {'windows', 'program files', 'program files (x86)', 'programdata', '
              '$windows.~ws', 'windowsapps', 'installer_files'}
 
 
-def find_local_games(extra=()):
+def find_local_games(extra=(), isos=None):
     """[(folder, title ID)] for Madden folders on this PC: two levels into every drive, and into the
-    Desktop, Downloads and Documents folders (C:\\Madden09, D:\\Games\\Madden NFL 09, ...)."""
+    Desktop, Downloads and Documents folders (C:\\Madden09, D:\\Games\\Madden NFL 09, ...).
+    With a list for `isos`, disc images the size of PS2 Madden 09 found on the way go in it."""
     home = os.path.expanduser('~')
     starts = [f'{d}:\\' for d in 'CDEFGHIJKLMNOPQRSTUVWXYZ' if os.path.isdir(f'{d}:\\')]
     starts += [os.path.join(home, s) for s in ('Desktop', 'Downloads', 'Documents', 'OneDrive\\Desktop',
@@ -735,6 +788,13 @@ def find_local_games(extra=()):
             entries = list(os.scandir(d))
         except OSError:
             return
+        if isos is not None:
+            for e in entries:
+                try:
+                    if e.name.lower().endswith('.iso') and 1_400_000_000 < e.stat().st_size < 2_000_000_000:
+                        isos.append(e.path)
+                except OSError:
+                    pass
         if any(e.name.lower() == 'default.xbe' for e in entries):
             tid = local_game(d)
             if tid in GAMES:
@@ -818,8 +878,11 @@ class LocalBox:
                 progress and progress(len(b))
 
 
-def needed_games(choice):
+def needed_games(choice, ps2=False):
     """The older games the chosen mods read (the others needn't be copied)."""
+    if ps2:     # Xbox games a PS2 build reads: 2005's progression tables, 09's LZH1 code
+        return ({0x4541004d} if choice.get('progression') else set()) | (
+            {TITLE_09} if choice.get('modern_kickoff') else set())
     need = {TITLE_09}
     if choice.get('progression') or choice.get('music'):
         need.add(0x4541004d)
@@ -851,6 +914,8 @@ def gui():
     cfg.setdefault('dest', '')
     cfg.setdefault('xbox_target', 'E:\\Games\\Madden NFL 09 Modded')
     cfg.setdefault('pc_target', '')
+    cfg.setdefault('ps2_iso', '')
+    cfg.setdefault('ps2_target', '')
 
     def save():
         try:
@@ -878,6 +943,7 @@ def gui():
     # where each game comes from: {tid: ('pc', folder) or ('xbox', path on the Xbox)}
     src = {}
     xbox = {'box': None, 'found': []}
+    ps2src = {'iso': None}    # the PS2 disc image, once it has passed build_ps2.check_iso
     events, replies = queue.Queue(), queue.Queue()
     task = {'cancel': None, 'busy': False}
     result = {}
@@ -991,8 +1057,9 @@ def gui():
             st.configure(text=text, style=style)
 
     # ================= page 1: where is your Madden?
-    b = page('Where is your Madden?', 'Madden NFL 09 has to be the original game, copied off the disc as a folder '
-             '(it holds default.xbe and a data folder). The mods go into a new copy; your original is never changed.')
+    b = page('Where is your Madden?', 'Madden NFL 09 has to be the original game: for the Xbox, copied off the disc as '
+             'a folder (it holds default.xbe and a data folder); for the PS2, a disc image (.iso). The mods go into a '
+             'new copy; your original is never changed.')
     where_v = tk.StringVar(value=cfg['where'])
     ttk.Radiobutton(b, text='On this PC', value='pc', variable=where_v, style='Opt.TRadiobutton',
                     command=lambda: refresh_where()).pack(anchor='w', pady=(4, 0))
@@ -1010,10 +1077,19 @@ def gui():
           'IP address. User and password are usually xbox and xbox. The game is copied to this PC when you mod it.',
           padx=28)
     xbox_form(b, 'Find my games')
+    ttk.Radiobutton(b, text='The PS2 version: a disc image (.iso) on this PC', value='ps2', variable=where_v,
+                    style='Opt.TRadiobutton', command=lambda: refresh_where()).pack(anchor='w', pady=(12, 0))
+    psf = ttk.Frame(b)
+    psf.pack(anchor='w', padx=28, fill='x')
+    ps2_lbl = ttk.Label(psf, text='', wraplength=520, justify='left')
+    ps2_lbl.pack(side='left')
+    ttk.Button(psf, text='Browse...', command=lambda: browse_iso()).pack(side='left', padx=10)
+    ps2_pick = ttk.Frame(b)
+    ps2_pick.pack(anchor='w', padx=28)
     ttk.Separator(b).pack(fill='x', pady=12)
     label(b, 'Got other Maddens? (optional)', 'Sec.TLabel')
-    label(b, 'Madden 2005, 06, 07 and 08 unlock extra mods: all their music, the Tony Bruno radio show (07) and '
-          'realistic progression (2005). They can be on this PC or the Xbox.')
+    label(b, 'Madden 2005, 06, 07 and 08 for the Xbox unlock extra mods: all their music, the Tony Bruno radio show '
+          '(07) and realistic progression (2005, for the PS2 version too). They can be on this PC or the Xbox.')
     older = ttk.Frame(b)
     older.pack(anchor='w', fill='x', pady=(4, 0))
     older_lbl = {}
@@ -1044,6 +1120,27 @@ def gui():
         if tid == TITLE_09:
             where_v.set('pc')
         return True
+
+    def use_iso(path, quiet=False):
+        """Check a PS2 disc image and use it. True if it's the stock US Madden 09."""
+        bad = build_ps2.check_iso(path)
+        if bad:
+            if not quiet:
+                messagebox.showerror('PS2 Madden NFL 09', f'{path}\n\n{bad[0].upper() + bad[1:]}. Choose an image of '
+                                     'the original US disc (SLUS-21770).')
+            return False
+        ps2src['iso'] = os.path.normpath(path)
+        cfg['ps2_iso'] = ps2src['iso']
+        where_v.set('ps2')
+        return True
+
+    def browse_iso():
+        p = filedialog.askopenfilename(title='Choose the PS2 Madden NFL 09 disc image',
+                                       filetypes=[('Disc image', '*.iso'), ('All files', '*.*')],
+                                       initialdir=os.path.dirname(ps2src['iso']) if ps2src['iso'] else 'C:\\')
+        if p and use_iso(p):
+            refresh_where()
+            save()
 
     def browse_game(tid):
         s = src.get(tid)
@@ -1084,16 +1181,30 @@ def gui():
                 src[TITLE_09] = ('pc', p)
             else:
                 del src[TITLE_09]
+        elif not s and where_v.get() == 'ps2':    # a PS2 build packs its playbooks with the Xbox 09's code
+            p = cfg['pc_games'].get(str(TITLE_09))
+            if p and local_game(p) == TITLE_09:
+                src[TITLE_09] = ('pc', p)
+        ps2_lbl.configure(text=('✔ ' + ps2src['iso']) if ps2src['iso'] else 'Not chosen yet (US version, untouched; '
+                          'fewer mods work on the PS2 so far, step 2 shows which)',
+                          style='Good.TLabel' if ps2src['iso'] else 'Why.TLabel')
         for tid, l_ in older_lbl.items():
             ok = tid in src
             l_.configure(text=('\u2714 ' if ok else '') + describe(tid), style='Good.TLabel' if ok else 'Why.TLabel')
 
-    def scanned(found, err):
-        for w in pc_pick.winfo_children():
+    def scanned(r, err):
+        for w in list(pc_pick.winfo_children()) + list(ps2_pick.winfo_children()):
             w.destroy()
         if err:
             pc_scan_lbl.configure(text='')
             return
+        found, isos = r
+        for p in isos:
+            if os.path.normcase(p) != os.path.normcase(ps2src['iso'] or ''):
+                ttk.Button(ps2_pick, text='Use ' + p, command=lambda p=p: (use_iso(p), refresh_where(), save())).pack(
+                    anchor='w', pady=1)
+        if isos and not ps2src['iso'] and len(isos) == 1 and where_v.get() == 'ps2':
+            use_iso(isos[0], quiet=True)
         stock = []
         for d, tid in found:
             if tid == TITLE_09:
@@ -1112,6 +1223,8 @@ def gui():
                                                                          save())).pack(anchor='w', pady=1)
             if TITLE_09 not in src and len(stock) == 1 and where_v.get() == 'pc':
                 use_pc_game(stock[0], TITLE_09)
+            elif TITLE_09 not in src and where_v.get() == 'ps2':
+                src[TITLE_09] = ('pc', os.path.normpath(stock[0]))     # checked above; the platform stays PS2
         refresh_where()
 
     def xbox_copy_of(tid):
@@ -1220,17 +1333,23 @@ def gui():
         ttk.Button(f, text='Browse', width=7, command=lambda k=k: ex_var[k].set(os.path.normpath(p)) if (
             p := filedialog.askopenfilename(filetypes=[('PNG picture', '*.png')])) else None).grid(row=r, column=2)
         ttk.Button(f, text='Clear', width=6, command=lambda k=k: ex_var[k].set('')).grid(row=r, column=3, padx=2)
-    ttk.Label(inner, text='Pictures are optional: a 640x480 PNG. Leave them empty to keep the stock screens.',
+    ttk.Label(inner, text='Pictures are optional: a 640x480 PNG. Leave them empty to keep the stock screens. '
+              'The name and pictures are for the Xbox only.',
               style='Why.TLabel').pack(anchor='w', padx=32)
 
     def choice():
         return {k: v.get() for k, v in mod_var.items()}
 
+    def on_ps2():
+        return where_v.get() == 'ps2'
+
     def refresh_mods():
-        have, c = set(src), choice()
+        have, c, ps2 = set(src), choice(), on_ps2()
         for key, (cb_, lbl_, why) in mod_w.items():
-            reason = unavailable(key, have, c)
+            reason = unavailable(key, have, c, ps2)
             cb_.configure(state='disabled' if reason else 'normal')
+            if ps2 and not reason and key in PS2_NOTES:
+                why = f'{why} {PS2_NOTES[key]}'
             lbl_.configure(text=f'{why}  ({reason})' if reason else why)
         cfg['choice'] = c
         cfg['extras'] = {k: v.get() for k, v in ex_var.items()}
@@ -1238,7 +1357,7 @@ def gui():
     def effective_choice():
         have, c = set(src), choice()
         for _ in range(2):          # "history" depends on "roster", "playoffs7" on "season17"
-            c = {k: v and not unavailable(k, have, c) for k, v in c.items()}
+            c = {k: v and not unavailable(k, have, c, on_ps2()) for k, v in c.items()}
         return c
 
     # ================= page 3: mod it
@@ -1263,6 +1382,18 @@ def gui():
     ttk.Button(pf, text='Browse...', command=lambda: ptarget_v.set(os.path.normpath(p)) if (
         p := filedialog.askdirectory(title='Folder for the modded game')) else None).pack(side='left')
     label(b, 'For xemu, or to copy to the Xbox yourself later.', padx=28)
+    ps2target_v = tk.StringVar(value=cfg['ps2_target'])
+    ttk.Radiobutton(b, text='A new PS2 disc image (for the PS2 version)', value='ps2', variable=dest_v,
+                    style='Opt.TRadiobutton', command=lambda: refresh_dest()).pack(anchor='w', pady=(10, 0))
+    p2f = ttk.Frame(b)
+    p2f.pack(anchor='w', padx=28)
+    ttk.Label(p2f, text='New .iso file').pack(side='left')
+    ttk.Entry(p2f, textvariable=ps2target_v, width=50).pack(side='left', padx=6)
+    ttk.Button(p2f, text='Browse...', command=lambda: ps2target_v.set(os.path.normpath(p)) if (
+        p := filedialog.asksaveasfilename(title='The modded disc image', defaultextension='.iso',
+                                          filetypes=[('Disc image', '*.iso')],
+                                          initialfile='Madden NFL 09 PS2 Modded.iso')) else None).pack(side='left')
+    label(b, 'For PCSX2, or a PS2 that loads disc images (OPL). About 1.7 GB.', padx=28)
     go = ttk.Frame(b)
     go.pack(fill='x', pady=(14, 4))
     go_btn = ttk.Button(go, text='Mod my game!', style='Huge.TButton', command=lambda: mod_it())
@@ -1278,7 +1409,13 @@ def gui():
     say = log_box(b, 9)
 
     def refresh_dest():
+        if on_ps2():
+            dest_v.set('ps2')
+        elif dest_v.get() == 'ps2':
+            dest_v.set('pc')
         cfg['dest'] = dest_v.get()
+        if not ps2target_v.get() and ps2src['iso']:
+            ps2target_v.set(os.path.join(os.path.dirname(ps2src['iso']), 'Madden NFL 09 PS2 Modded.iso'))
         if not ptarget_v.get():
             s = src.get(TITLE_09)
             base = os.path.dirname(s[1]) if s and s[0] == 'pc' else os.path.join(os.path.expanduser('~'), 'Desktop')
@@ -1286,6 +1423,27 @@ def gui():
 
     def check_targets():
         """The destination, as (kind, path for the box), or None after telling the user what's wrong."""
+        if dest_v.get() == 'ps2':
+            t = ps2target_v.get().strip()
+            if not t or not os.path.isabs(t) or not t.lower().endswith('.iso'):
+                messagebox.showerror('Disc image', 'Choose where the new disc image goes, such as '
+                                     'C:\\Games\\Madden NFL 09 PS2 Modded.iso.')
+                return None
+            if os.path.normcase(os.path.realpath(t)) == os.path.normcase(os.path.realpath(ps2src['iso'])):
+                messagebox.showerror('Disc image', 'That is your original disc image. The modded one needs a new name.')
+                return None
+            d = os.path.dirname(os.path.abspath(t))
+            if not os.path.isdir(d):
+                messagebox.showerror('Disc image', f'The folder {d} doesn\'t exist.')
+                return None
+            need = os.path.getsize(ps2src['iso']) + (64 << 20) - (os.path.getsize(t) if os.path.isfile(t) else 0)
+            if shutil.disk_usage(d).free < need:
+                messagebox.showerror('Disc image', f'Not enough space on that drive: the image needs about '
+                                     f'{nice(os.path.getsize(ps2src["iso"]) + (64 << 20))}.')
+                return None
+            if os.path.isfile(t) and not messagebox.askyesno('Disc image', f'{t}\nis already there. Replace it?'):
+                return None
+            return 'ps2', os.path.abspath(t)
         if dest_v.get() == 'xbox':
             if not xbox['box']:
                 messagebox.showerror('Xbox', 'Connect to the Xbox first (type its IP address and press Connect).')
@@ -1326,7 +1484,11 @@ def gui():
         refresh_mods()
         c = effective_choice()
         ex = {k: v.get().strip() for k, v in ex_var.items()}
-        if TITLE_09 not in src:
+        ps2 = on_ps2()
+        if ps2 and not ps2src['iso']:
+            messagebox.showerror('PS2 Madden NFL 09', 'Go back to step 1 and choose the PS2 disc image.')
+            return
+        if not ps2 and TITLE_09 not in src:
             messagebox.showerror('Madden NFL 09', 'Go back to step 1 and choose where Madden NFL 09 is.')
             return
         for k in ('loadscreen', 'startscreen'):
@@ -1339,8 +1501,9 @@ def gui():
         dest = check_targets()
         if not dest:
             return
-        cfg.update(xbox_target=xtarget_v.get(), pc_target=ptarget_v.get())
-        if any(src[t][0] == 'xbox' for t in needed_games(c) if t in src) and not xbox['box']:
+        cfg.update(xbox_target=xtarget_v.get(), pc_target=ptarget_v.get(), ps2_target=ps2target_v.get())
+        need = {t for t in needed_games(c, ps2) if t in src}
+        if any(src[t][0] == 'xbox' for t in need) and not xbox['box']:
             messagebox.showerror('Xbox', 'Some games are on the Xbox: connect to it first (step 1).')
             return
         v = build_values(c, ex)
@@ -1371,7 +1534,7 @@ def gui():
         def work(cancel):
             # 1. the games, on this PC
             for tid in ORDER:
-                if tid not in needed_games(c) or tid not in src:
+                if tid not in need:
                     continue
                 kind, path = src[tid]
                 name = GAMES[tid][0]
@@ -1411,19 +1574,26 @@ def gui():
                 if not os.path.isfile(ratings):
                     child(cancel, [os.path.join(ROOT, 'roster', 'fetch_ea_ratings.py'), ratings],
                           'Downloading the 2026 ratings from EA')
-                child(cancel, [os.path.join(ROOT, 'roster', 'fetch_headshots.py'), ratings,
-                               os.path.join(DL, 'headshots')], 'Downloading player photos')
-                child(cancel, [os.path.join(ROOT, 'roster', 'fetch_coach_photos.py'),
-                               os.path.join(DL, 'coach_photos')], 'Downloading coach photos')
+                if not ps2:     # no photos on the PS2 yet
+                    child(cancel, [os.path.join(ROOT, 'roster', 'fetch_headshots.py'), ratings,
+                                   os.path.join(DL, 'headshots')], 'Downloading player photos')
+                    child(cancel, [os.path.join(ROOT, 'roster', 'fetch_coach_photos.py'),
+                                   os.path.join(DL, 'coach_photos')], 'Downloading coach photos')
                 if c.get('history'):
                     todo = stats_files()
                     for i, (name, url) in enumerate(todo, 1):
                         post('status', f'Downloading real stats ({i} of {len(todo)})', i / len(todo))
                         if fetch(url, os.path.join(DL, 'nflverse_stats', name), cancel):
                             post('say', 'downloaded ' + name)
-                    post('status', 'Downloading the schedule', None)
-                    fetch(SCHEDULE_URL, os.path.join(DL, 'games.csv'), cancel)
+                    if not ps2:
+                        post('status', 'Downloading the schedule', None)
+                        fetch(SCHEDULE_URL, os.path.join(DL, 'games.csv'), cancel)
             # 3. the build
+            if ps2:
+                args = ps2_command(c, ps2src['iso'], dest[1], need)
+                post('say', '\npython tools/build_ps2.py ' + subprocess.list2cmdline(args) + '\n')
+                child(cancel, [os.path.join(ROOT, 'tools', 'build_ps2.py'), *args], 'Building the disc image')
+                return dict(kind='ps2', target=dest[1], sent=0, total=0, saves=[], title='')
             bad = bg.problems(v)
             if bad:
                 raise RuntimeError('\n'.join(bad))
@@ -1467,13 +1637,29 @@ def gui():
     profit_lbl.pack(anchor='w', pady=(4, 10))
     pb = ttk.Frame(b)
     pb.pack(anchor='w')
-    open_btn = ttk.Button(pb, text='Open the folder', command=lambda: os.startfile(os.path.normpath(result['target'].lstrip('/'))))
+    open_btn = ttk.Button(pb, text='Open the folder', command=lambda: os.startfile(
+        os.path.dirname(result['target']) if result['kind'] == 'ps2' else os.path.normpath(result['target'].lstrip('/'))))
     saves_btn = ttk.Button(pb, text='Move the roster saves to this PC', command=lambda: remove_saves())
     profit_say = log_box(b, 8)
 
     def show_profit():
         r = result
         name = r['title'] or 'Madden NFL 09'
+        if r['kind'] == 'ps2':
+            text = (f'Your modded PS2 Madden is the disc image {r["target"]}.\n\n'
+                    '\u2022  PCSX2: add its folder to the game list, or use Start File, and pick the image. It shows up '
+                    'as a different game from the original (its CRC changed), so cheats (pnach files) made for the '
+                    'original don\'t load for it.\n'
+                    '\u2022  A PS2 with Open PS2 Loader: copy the image to the DVD folder of its USB drive, hard drive '
+                    'or network share, like any other game.\n'
+                    '\u2022  Start a NEW franchise. A roster saved on the memory card loads instead of the new rosters: '
+                    'don\'t load one.\n'
+                    '\u2022  Your original disc image is unchanged.')
+            profit_lbl.configure(text=text)
+            saves_btn.pack_forget()
+            profit_say('', clear=True)
+            open_btn.pack(side='left')
+            return
         if r['kind'] == 'xbox':
             where = xbox_to_win(r['target'])
             text = (f'Your modded Madden is on the Xbox in {where}.\n\n'
@@ -1577,6 +1763,11 @@ def gui():
     cur = {'i': 0}
 
     def leave_ok(i):
+        if i == 0 and on_ps2():
+            if not ps2src['iso']:
+                messagebox.showinfo('PS2 Madden NFL 09', 'Choose the PS2 disc image (Browse).')
+                return False
+            return True
         if i == 0 and TITLE_09 not in src:
             messagebox.showinfo('Madden NFL 09', 'Choose where Madden NFL 09 is: a folder on this PC (Browse), or '
                                 'your Xbox (type its IP address and press Find my games).')
@@ -1624,7 +1815,8 @@ def gui():
         if task['cancel']:
             task['cancel'].set()
         refresh_mods()
-        cfg.update(xbox_target=xtarget_v.get(), pc_target=ptarget_v.get(), where=where_v.get())
+        cfg.update(xbox_target=xtarget_v.get(), pc_target=ptarget_v.get(), ps2_target=ps2target_v.get(),
+                   where=where_v.get())
         save()
         if xbox['box']:
             xbox['box'].close()
@@ -1636,9 +1828,16 @@ def gui():
             src[int(k)] = ('pc', p)
         else:
             del cfg['pc_games'][k]
+    if cfg['ps2_iso'] and os.path.isfile(cfg['ps2_iso']) and not build_ps2.check_iso(cfg['ps2_iso']):
+        ps2src['iso'] = cfg['ps2_iso']
     where_v.set(cfg['where'])
-    threading.Thread(target=lambda: events.put(('call', scanned, find_local_games(extra=[ROOT]), None)),
-                     daemon=True).start()
+
+    def scan():
+        isos = []
+        found = find_local_games(extra=[ROOT], isos=isos)
+        good = [p for p in dict.fromkeys(isos) if not build_ps2.check_iso(p)]
+        events.put(('call', scanned, (found, good), None))
+    threading.Thread(target=scan, daemon=True).start()
     back_btn.configure(command=go_back)
     next_btn.configure(command=go_next)
     root.protocol('WM_DELETE_WINDOW', close)
@@ -1750,9 +1949,34 @@ def selftest():
     check(space_needed(want, ['a', 'b'], {}) == CLUSTER * 4 + SPARE
           and space_needed(want, ['b'], {'b': CLUSTER * 3}) == 0
           and space_needed(want, ['b'], {'b': 5}) == CLUSTER * 2 + SPARE, 'space needed counts overwritten copies')
-    found = find_local_games(extra=[ROOT])
+    isos = []
+    found = find_local_games(extra=[ROOT], isos=isos)
     if os.path.isdir(stock):
         check(any(os.path.normcase(d) == os.path.normcase(stock) for d, _ in found), 'finds Madden on this PC')
+    # PS2
+    pc = {k: k in PS2_RECOMMENDED for k, *_ in MODS}
+    check(unavailable('music', have, pc, ps2=True) and unavailable('season17', have, pc, ps2=True)
+          and not unavailable('roster', have, pc, ps2=True) and not unavailable('awareness', set(), pc, ps2=True),
+          'PS2: only the mods it has')
+    check(unavailable('modern_kickoff', set(), pc, ps2=True) and not unavailable('modern_kickoff', {TITLE_09}, pc, True),
+          'PS2: the kickoff lineup needs the Xbox 09 (its LZH1 code)')
+    check(needed_games(pc, ps2=True) == {0x4541004d} and needed_games({}, ps2=True) == set(),
+          'PS2: only the Xbox games a PS2 build reads are copied')
+    a = ps2_command(pc, 'in.iso', 'out.iso', {0x4541004d})
+    print('  build_ps2.py', subprocess.list2cmdline(a))
+    check(all(f in a for f in ('--roster', '--player-stats', '--progression', '--madden2005'))
+          and not any(f in a for f in ('--no-awareness', '--no-career-room', '--demo-delay', '--kickoff-lineup')),
+          'PS2: recommended build arguments')
+    a = ps2_command(dict.fromkeys(pc, False), 'in.iso', 'out.iso')
+    check('--no-awareness' in a and '--roster' not in a and a[a.index('--demo-delay') + 1] == '0',
+          'PS2: nothing chosen: a bare build')
+    ps2_stock = os.path.join(ROOT, 'PS2 Data', "Madden NFL '09.iso")
+    if os.path.isfile(ps2_stock):
+        check(build_ps2.check_iso(ps2_stock) is None, 'PS2: the stock disc image passes the check')
+        check(any(os.path.normcase(p) == os.path.normcase(ps2_stock) for p in isos), 'PS2: finds the disc image')
+    modded = os.path.join(ROOT, 'patched', 'ps2_test', 'Madden NFL 09 PS2 test 3.iso')
+    if os.path.isfile(modded):
+        check(build_ps2.check_iso(modded) is not None, 'PS2: a modded disc image is refused')
     print('all good' if ok else 'SOME CHECKS FAILED')
     return ok
 

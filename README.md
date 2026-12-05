@@ -2,7 +2,7 @@
 
 Fixes and mods for the original-Xbox Madden NFL games, built by reverse-engineering the games' own code and databases. The main target is **Madden NFL 09**. The aim is a franchise mode you can play for many seasons, with a 17-game season, modern rosters, more music, and your own screens.
 
-> **Just want to play?** [Download the ZIP](https://github.com/Parlett316/Original-Xbox-Madden-Project/archive/refs/heads/main.zip), unzip it, and double-click **Install Madden 09 Mods.bat**. It asks where your Madden is (your PC or your Xbox), which mods you want, and puts a modded copy next to your original. It runs on an Xbox, in xemu, and on a modded **Xbox 360** too. See [Easy install](#easy-install-start-here).
+> **Just want to play?** [Download the ZIP](https://github.com/Parlett316/Original-Xbox-Madden-Project/archive/refs/heads/main.zip), unzip it, and double-click **Install Madden 09 Mods.bat**. It asks where your Madden is (your PC or your Xbox), which mods you want, and puts a modded copy next to your original. It runs on an Xbox, in xemu, and on a modded **Xbox 360** too. Got the **PS2** version? The installer makes a modded disc image of it, with the mods the PS2 has so far ([Playing on a PS2](#playing-on-a-ps2)). See [Easy install](#easy-install-start-here).
 
 **Release v1.0** (2026-11-20): one `build_all.py` command builds everything below that's on the author's Xbox, byte for byte. The command and the install list are in [docs/release.md](docs/release.md).
 
@@ -37,7 +37,7 @@ There's nothing here for Madden 06 yet: it has no role system, so the awareness 
 1. [Download the ZIP](https://github.com/Parlett316/Original-Xbox-Madden-Project/archive/refs/heads/main.zip) and unzip it anywhere.
 2. Double-click **Install Madden 09 Mods.bat**. The first time it offers to install Python and then the packages the mods need.
 3. Then it's four steps:
-   1. **Where is your Madden?** A folder on your PC (it looks for one, or press Browse and pick something like `C:\Madden09`), or your Xbox's hard drive (type the IP address your dashboard shows; the FTP user and password are usually `xbox`). Madden 2005 to 08 are optional and unlock more music, the radio show and realistic progression.
+   1. **Where is your Madden?** A folder on your PC (it looks for one, or press Browse and pick something like `C:\Madden09`), or your Xbox's hard drive (type the IP address your dashboard shows; the FTP user and password are usually `xbox`). Or the PS2 version's disc image (`.iso`). Madden 2005 to 08 are optional and unlock more music, the radio show and realistic progression.
    2. **What mods do you want?** Tick boxes in plain words, with the recommended ones ticked.
    3. **Mod it.** Choose where the modded game goes, a new folder on the Xbox or on your PC, and press **Mod my game!** It downloads today's rosters, builds, and copies the whole modded game there, checking every file.
    4. **Profit!** It says what to do next, and can move old roster saves out of the way.
@@ -77,6 +77,21 @@ The same build still works in xemu.
 **Why it needed a fix.** The first try on a 360 stopped at "encountered an error". Sixteen test versions of the game's main file, each changing one thing, narrowed it down: the 360 doesn't mind a modified game, but it refuses to run code from the very start of the file (its header), where several mods kept their extra code. A real Xbox and xemu allow it, so it had never come up. The fix moves that code to the end of the file instead, unchanged, and redirects the jumps into it. With it, the whole build boots on a 360 and a franchise simmed through a season and the playoffs into the offseason with everything working. The details are in [docs/findings.md](docs/findings.md#15-running-on-an-xbox-360-09).
 
 Online play works from a 360 too: a 360 and an original Xbox have played each other through the lobby server, on the same home network so far. The moved version works on an original Xbox too (2026-12-01), so one build serves both.
+
+## Playing on a PS2
+
+PS2 Madden 09 (the US disc, SLUS-21770) is close to the Xbox version inside: the same data files and database format, and the same game code compiled for the PS2's processor. Scripts that change only data run on its files unchanged; a mod that changes the game's code needs that change made again for the PS2. So far the PS2 gets:
+
+| Mod | On the PS2 |
+|---|---|
+| Awareness fix | Ported; a PCSX2 franchise test showed it stopping the doubled role bonuses, and a franchise simmed and a game played fine |
+| 2026 rosters, team names, coaching staffs | Yes, without photos (the PS2's picture format isn't written yet) |
+| Real player stats and career totals | Yes; the schedule and the years need code not ported yet |
+| Realistic progression, room for long franchises, demo delay | Yes (progression needs the Xbox Madden 2005's files) |
+| Modern kickoff | The lineup only; the ball stays on the 30. Needs the Xbox Madden 09's files, whose code packs the playbooks |
+| Everything else (17-game season, 7-team playoffs, music, commentary, photos, screens...) | Not yet |
+
+In the installer, choose **The PS2 version** in step 1 and pick your disc image; step 2 greys out what the PS2 doesn't have, and step 3 writes a new disc image next to the original. From the command line: `python tools/build_ps2.py --iso <your.iso> --out <modded.iso> --roster <ratings.json> ...` (`--help` lists the options). The image plays in PCSX2, or on a PS2 with Open PS2 Loader. Its executable is patched, so PCSX2 sees a different game: cheats (pnach files) made for the original don't load for it. Details are in [docs/findings.md](docs/findings.md#16-the-ps2-version-of-09-which-of-our-scripts-carry-over).
 
 ## The Tony Bruno Show is back
 
