@@ -1,34 +1,36 @@
 # Madden NFL Xbox fixes and mods (2005–09)
 
-Fixes and mods for the original-Xbox Madden NFL games, built by reverse-engineering the games' own code and databases. The main target is **Madden NFL 09**. The aim is a franchise mode you can play for many seasons, with a 17-game season, modern rosters, more music, and your own screens.
+Fixes and mods for the original-Xbox Madden NFL games (and, for Madden 09, the PS2 version too), built by reverse-engineering the games' own code and databases. The main target is **Madden NFL 09**. The aim is a franchise mode you can play for many seasons, with a 17-game season, modern rosters, more music, and your own screens.
 
 > **Just want to play?** [Download the ZIP](https://github.com/Parlett316/Original-Xbox-Madden-Project/archive/refs/heads/main.zip), unzip it, and double-click **Install Madden 09 Mods.bat**. It asks where your Madden is (your PC or your Xbox), which mods you want, and puts a modded copy next to your original. It runs on an Xbox, in xemu, and on a modded **Xbox 360** too. Got the **PS2** version? The installer makes a modded disc image of it, with the mods the PS2 has so far ([Playing on a PS2](#playing-on-a-ps2)). See [Easy install](#easy-install-start-here).
 
 **Release v1.0** (2026-11-20): one `build_all.py` command builds everything below that's on the author's Xbox, byte for byte. The command and the install list are in [docs/release.md](docs/release.md).
 
-| Feature | Games | Status |
-|---|---|---|
-| **Awareness-inflation fix**: role bonuses leaked into ratings every season | 07, 08, 09 | 09 tested on hardware over several franchise seasons; 07/08 checked by disassembly only |
-| **17-game, 18-week season** with a 3-week preseason, on by default; `--schedule` makes year 1 a real NFL season (2026 tested) | 09 | Working on hardware through year 4 |
-| **Modern rosters** from EA's ratings site (Madden 27 tested), with current headshots, matched skin tones, and overalls from the game's own formula | 09 | Working on hardware |
-| **97 extra free agents** so positions don't run out; opt-in with `--free-agents` | 09 | Franchise reaches year 2 on hardware |
-| **7-team playoffs** per conference with one bye; on by default with the 17-game season (`--no-playoffs7` opts out). A franchise created before keeps 6 teams for the season it's in | 09 | Simmed through two seasons on hardware; a playoff game hasn't been played by hand. The bracket works on hardware. Older franchises are tested in xemu only: 6 teams for the season in progress, 7 from the next |
-| **Optional fullback**: a team can carry none, and a tight end fills in; opt-in with `--optional-fullback` | 09 | Played a game and simmed a season and offseason on hardware |
-| **2026 coaching staffs**: all four coaches per team with current team photos, real ages, NFL head-coaching records, ratings by rank and real coaching histories since 1999 (with every team's real 1999–2025 records); modern team names (Commanders, Las Vegas Raiders, LA Chargers and Rams) while the classic teams keep theirs | 09 | Working on hardware |
-| **Soundtracks from 2005–08** (107 songs) added as four extra EA Trax soundtracks | 09 | Working on hardware |
-| **Progression tuning**: 2005's in-season progression, or a "performance" mode where good seasons develop players, bad ones cost them, and 99s stay rare | 09 | Working on hardware; `performance` is the default (results in [docs/findings.md](docs/findings.md)) |
-| **Edited franchise saves**: load a save changed on a PC; opt-in with `--save-unlock` | 09 | Load, save and reload tested on hardware with a jersey edit only |
-| **Al Michaels says "Washington"** for the Commanders instead of "the home team"; classic Redskins teams keep "Redskins". Opt-in with `--commanders-commentary` | 09 | Working on hardware |
-| **Modern kickoff**: ball on the 35, the NFL's hybrid lineup with everyone held until the receiving team touches the ball, touchbacks to the 35, and a kick out of bounds to the receiving 40. Opt-in with `--modern-kickoff` | 09 | Working on hardware; a kick landing short of the 20 still follows the stock rule |
-| **Modern extra points**: kicked from the 15 (a 33-yard kick); a two-point try stays on the 2. The ball moves when the offense calls its play, for the CPU too. Opt-in with `--modern-try` | 09 | Tested in xemu; waiting on hardware |
-| **Any jersey number** (0-99) at any position in the edit screen; rookies and signings keep traditional numbers. Opt-in with `--any-number` | 09 | Working on hardware |
-| **The Tony Bruno radio show** from Madden 07 in the franchise menus: a show each week built from the franchise's own storylines, then the music returns. Off by default (`build_all.py --radio-show`); needs a Madden 07 disc's files | 09 | Working on hardware |
-| **Online play without Xbox Live**: Madden 09's own online menus, lobby, invites and head-to-head games, through a small lobby server you run yourself. Off by default (`build_all.py --online <server IP>`) | 09 | A full game played between a real Xbox and xemu, in sync; a work in progress |
-| **The Commanders' W** in menus and on the white, burgundy and training camp helmets; classic Redskins teams keep their logo. Opt-in with `--commanders-logo` and your own image | 09 | Working on hardware; the alternate uniforms keep the old helmet |
-| **Custom loading and start screens** (the start screen shows only the middle of its image, and overlays sit in the top corners) | 09 | Working on hardware (bring your own image) |
-| **Dashboard rename** so the modded copy sits next to the stock game | 07–09 | Working on hardware |
-| **Attract-mode demo off** (leaving it hard-locks the console, even on the stock game) | 09 | Timer confirmed on hardware |
-| **Runs on an Xbox 360** (a modded 360's backward compatibility). On by default: one build plays on both consoles (`--no-xbox360` opts out) | 09 | The full v1.0 build boots on a hacked 360 and simmed a franchise into the offseason; the same file works on the original Xbox |
+| Feature | Games | Console | Status |
+|---|---|---|---|
+| **Awareness-inflation fix**: role bonuses leaked into ratings every season | 07, 08, 09 | Xbox (07, 08, 09) and PS2 (09) | 09 tested on hardware over several franchise seasons; 07/08 checked by disassembly only; on the PS2, tested in PCSX2 (a franchise simmed and a game played) |
+| **17-game, 18-week season** with a 3-week preseason, on by default; `--schedule` makes year 1 a real NFL season (2026 tested) | 09 | Xbox only | Working on hardware through year 4 |
+| **Modern rosters** from EA's ratings site (Madden 27 tested), with current headshots, matched skin tones, and overalls from the game's own formula | 09 | Xbox and PS2 (no photos on the PS2 yet) | Working on hardware; PS2 tested in PCSX2 |
+| **97 extra free agents** so positions don't run out; opt-in with `--free-agents` | 09 | Xbox and PS2 | Franchise reaches year 2 on hardware |
+| **7-team playoffs** per conference with one bye; on by default with the 17-game season (`--no-playoffs7` opts out). A franchise created before keeps 6 teams for the season it's in | 09 | Xbox only | Simmed through two seasons on hardware; a playoff game hasn't been played by hand. The bracket works on hardware. Older franchises are tested in xemu only: 6 teams for the season in progress, 7 from the next |
+| **Optional fullback**: a team can carry none, and a tight end fills in; opt-in with `--optional-fullback` | 09 | Xbox only | Played a game and simmed a season and offseason on hardware |
+| **2026 coaching staffs**: all four coaches per team with current team photos, real ages, NFL head-coaching records, ratings by rank and real coaching histories since 1999 (with every team's real 1999–2025 records); modern team names (Commanders, Las Vegas Raiders, LA Chargers and Rams) while the classic teams keep theirs | 09 | Xbox and PS2 (on the PS2: no photos, and no coaching histories, which need the year change) | Working on hardware; PS2 tested in PCSX2 |
+| **Real player stats**: every rostered player's last 5 seasons and career totals from nflverse, which keep adding up in a franchise; opt-in with `--player-stats` | 09 | Xbox and PS2 (on the PS2 the seasons are labelled from 2008: the year change isn't ported) | Working on hardware; PS2 tested in PCSX2 |
+| **Room for long franchises**: career stat tables grow (`PCDE` and `PCNG` to 2,400) so totals keep adding up past year 5; on by default (`--no-career-room` opts out) | 09 | Xbox and PS2 | Working on hardware; PS2 tested in PCSX2 |
+| **Soundtracks from 2005–08** (107 songs) added as four extra EA Trax soundtracks | 09 | Xbox only | Working on hardware |
+| **Progression tuning**: 2005's in-season progression, or a "performance" mode where good seasons develop players, bad ones cost them, and 99s stay rare | 09 | Xbox and PS2 (needs the Xbox Madden 2005's files) | Working on hardware; `performance` is the default (results in [docs/findings.md](docs/findings.md)); PS2 tested in PCSX2 |
+| **Edited franchise saves**: load a save changed on a PC; opt-in with `--save-unlock` | 09 | Xbox only | Load, save and reload tested on hardware with a jersey edit only |
+| **Al Michaels says "Washington"** for the Commanders instead of "the home team"; classic Redskins teams keep "Redskins". Opt-in with `--commanders-commentary` | 09 | Xbox only | Working on hardware |
+| **Modern kickoff**: ball on the 35, the NFL's hybrid lineup with everyone held until the receiving team touches the ball, touchbacks to the 35, and a kick out of bounds to the receiving 40. Opt-in with `--modern-kickoff` | 09 | Xbox; PS2 gets the lineup only (ball on the 30), and needs the Xbox Madden 09's files to build it | Working on hardware; a kick landing short of the 20 still follows the stock rule; the PS2 lineup tested in PCSX2 |
+| **Modern extra points**: kicked from the 15 (a 33-yard kick); a two-point try stays on the 2. The ball moves when the offense calls its play, for the CPU too. Opt-in with `--modern-try` | 09 | Xbox only | Tested in xemu; waiting on hardware |
+| **Any jersey number** (0-99) at any position in the edit screen; rookies and signings keep traditional numbers. Opt-in with `--any-number` | 09 | Xbox only | Working on hardware |
+| **The Tony Bruno radio show** from Madden 07 in the franchise menus: a show each week built from the franchise's own storylines, then the music returns. Off by default (`build_all.py --radio-show`); needs a Madden 07 disc's files | 09 | Xbox only | Working on hardware |
+| **Online play without Xbox Live**: Madden 09's own online menus, lobby, invites and head-to-head games, through a small lobby server you run yourself. Off by default (`build_all.py --online <server IP>`) | 09 | Xbox only | A full game played between a real Xbox and xemu, in sync; a work in progress |
+| **The Commanders' W** in menus and on the white, burgundy and training camp helmets; classic Redskins teams keep their logo. Opt-in with `--commanders-logo` and your own image | 09 | Xbox only | Working on hardware; the alternate uniforms keep the old helmet |
+| **Custom loading and start screens** (the start screen shows only the middle of its image, and overlays sit in the top corners) | 09 | Xbox only | Working on hardware (bring your own image) |
+| **Dashboard rename** so the modded copy sits next to the stock game | 07–09 | Xbox only | Working on hardware |
+| **Attract-mode demo off** (leaving it hard-locks the console, even on the stock game) | 09 | Xbox and PS2 (not tried on a PS2 yet) | Timer confirmed on hardware |
+| **Runs on an Xbox 360** (a modded 360's backward compatibility). On by default: one build plays on both consoles (`--no-xbox360` opts out) | 09 | Xbox and Xbox 360 | The full v1.0 build boots on a hacked 360 and simmed a franchise into the offseason; the same file works on the original Xbox |
 
 There's nothing here for Madden 06 yet: it has no role system, so the awareness bug can't happen there.
 
@@ -204,7 +206,7 @@ python tools/build_all.py --games "<folder with the extracted games>" --out buil
 | [`patches/`](patches/README.md) | XBE patches (awareness fix, rename, 17-game season, save unlock, 7-team playoffs, optional fullback), music import, progression tables, `fe.qkl` sync |
 | [`patches/loadscreen/`](patches/loadscreen/README.md) | Loading and start screen packers, TERF/MMAP/LZH1 helpers |
 | [`roster/`](roster/README.md) | EA ratings and headshot fetchers, the roster builder, 2026 coaching staffs (`coaches.py`, photo and record fetchers), TDB database library |
-| [`tools/`](tools/) | `build_all.py` (one-command build), `franchise_report.py` and `save_diff.py` (compare franchise saves), `save_jump.py` (jump a franchise to a later week), `xdis.py` (XBE disassembly helper), `make_xiso.py` and `xbox_hdd.py` (disc image and save access for testing in xemu) |
+| [`tools/`](tools/) | `build_all.py` (one-command build), `build_ps2.py` (a modded PS2 disc image), `franchise_report.py` and `save_diff.py` (compare franchise saves), `save_jump.py` (jump a franchise to a later week), `xdis.py` (XBE disassembly helper), `make_xiso.py` and `xbox_hdd.py` (disc image and save access for testing in xemu) |
 | [`docs/`](docs/) | [workflow](docs/workflow.md), [file formats](docs/formats.md), [research findings](docs/findings.md), [roadmap and open tests](docs/roadmap.md) |
 | [`CLAUDE.md`](CLAUDE.md) | Orientation for AI coding agents working on this project |
 

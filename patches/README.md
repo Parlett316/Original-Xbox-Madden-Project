@@ -2,9 +2,12 @@
 
 Each script reads stock files and writes new ones; stock inputs are never modified. Background and measurements: [docs/findings.md](../docs/findings.md). How to install and test: [docs/workflow.md](../docs/workflow.md).
 
-## `madden_awareness_fix.py`: awareness-inflation fix (07, 08, 09)
+**Xbox or PS2.** Every script here works on the Xbox Madden 09 files. On PS2 Madden 09 (US, `SLUS_217.70`), `tools/build_ps2.py` runs the ones that work there: `madden_awareness_fix.py` and `team_name_keys.py` (both patch the PS2 executable too), `progression_2005.py`, `career_room.py`, `press_start_timer.py`, `kickoff_setup.py` (the lineup only, and it needs the Xbox XBE for its codec) and `qkl_sync.py`. The rest are Xbox only: they patch `default.xbe`, or write Xbox textures or audio ([findings §16](../docs/findings.md#16-the-ps2-version-of-09-which-of-our-scripts-carry-over)).
+
+## `madden_awareness_fix.py`: awareness-inflation fix (Xbox 07, 08, 09; PS2 09)
 
     python madden_awareness_fix.py "<game>/default.xbe" out/default.xbe
+    python madden_awareness_fix.py SLUS_217.70 out/SLUS_217.70        (PS2 09)
 
 When a player is given a better role, the role it replaces is dropped without its rating bonuses being taken back. This patch hooks that spot so the game's own remove routines run first. It also fixes the unsigned clamp that turned negative ratings into 99. The game is identified by its `.text` SHA-1; any other build is refused, and so is 06 (no role system).
 
@@ -13,6 +16,7 @@ When a player is given a better role, the role it replaces is dropped without it
 | 09 | `eda937d7…` | `3814c23eb76a390936fbb5562291e70486ea2e0b` |
 | 08 | `933c4297…` | (before rename) built, not hardware-tested |
 | 07 | `cf062491…` | (before rename) built, not hardware-tested |
+| PS2 09 | `335e2cc0…` | two caves in zero padding (`0x88b110`, `0x3d5bf0`); tested in PCSX2 |
 
 The code cave sits at VA `0x10F00` in the header page's padding: `SizeOfHeaders` goes to `0x1000` and the `.text` digest is recomputed. The RSA signature can't be regenerated, so this needs a modded console or an emulator.
 
@@ -89,9 +93,10 @@ Gives each conference one bye and three wild-card games. Apply it to both files,
 
 Lowers the position minimums in `template.dat` so a team can carry no fullback. The XBE change guards a divide by zero those minimums would otherwise cause when a team trims its roster, so use both files. Saves don't carry these tables. `build_all.py --optional-fullback` runs it. Details: [findings §8](../docs/findings.md).
 
-## `team_name_keys.py`: the XBE's team-name lookups
+## `team_name_keys.py`: the XBE's team-name lookups (Xbox and PS2)
 
     python team_name_keys.py <in default.xbe> <out default.xbe>
+    python team_name_keys.py <in SLUS_217.70> <out SLUS_217.70>     (PS2)
 
 The minicamp, one game scenario and a city table find Washington by the nickname "Redskins", stored in the XBE. After the roster's rename to Commanders, those lookups found no team, and the minicamp showed another team in Washington's place. This changes the four strings to "Commanders". `build_all.py` runs it whenever it builds the roster. Details are in the script.
 
@@ -100,7 +105,7 @@ The minicamp, one game scenario and a city table find Washington by the nickname
     python kickoff_spot.py <in default.xbe> <out default.xbe>
     python kickoff_setup.py <in GAMEDATA.dat> <out GAMEDATA.dat> --hold 255 --lineup --ball 35
 
-`kickoff_spot.py` moves the kickoff to the kicking team's 35, sends kickoff touchbacks to the 35 (punts keep the 20), and spots a kickoff out of bounds at the receiving 40. `kickoff_setup.py` edits the playbooks: the NFL's hybrid lineup, and copied kickoff and return scripts that hold everyone, CPU kickers included, until the receiving team touches the ball. Use both, then re-sync `fe.qkl`. `build_all.py --modern-kickoff` runs them. Details: [findings §7](../docs/findings.md).
+`kickoff_spot.py` moves the kickoff to the kicking team's 35, sends kickoff touchbacks to the 35 (punts keep the 20), and spots a kickoff out of bounds at the receiving 40. `kickoff_setup.py` edits the playbooks: the NFL's hybrid lineup, and copied kickoff and return scripts that hold everyone, CPU kickers included, until the receiving team touches the ball. Use both, then re-sync `fe.qkl`. `build_all.py --modern-kickoff` runs them. On the PS2 only `kickoff_setup.py` applies (`--ball 30`, since the ball stays on the 30 there); it detects the PS2's 0x40 archive rounding by itself. Details: [findings §7](../docs/findings.md).
 
 ## `season17.py`: the 17-game, 18-week season
 

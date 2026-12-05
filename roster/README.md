@@ -1,6 +1,6 @@
-# Modern rosters for Madden NFL 09 (Xbox)
+# Modern rosters for Madden NFL 09 (Xbox and PS2)
 
-Builds 09's default roster from EA's ratings site.
+Builds 09's default roster from EA's ratings site. The PS2's `TEMPLATE.DAT` and `DB_TEAMS.DAT` use the same format, so `build_roster.py`, `player_stats.py`, `classic_names.py` and `coach_history.py` run on them too (`tools/build_ps2.py` does it). The photos (`uis_plyr.dat`, `uis_coac.dat`) are Xbox only: the PS2's texture format isn't written yet.
 
 ```
 python fetch_ea_ratings.py madden27_week7.json            # current game on ratings site
