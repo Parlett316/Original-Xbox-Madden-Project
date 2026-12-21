@@ -52,7 +52,8 @@ Usage:
                      (the ball moves when the offense calls its play; default.xbe)
   --any-number       the edit screen offers any jersey number, 0-99, at any position
                      (rookies and signings still get traditional numbers)
-  --radio-show       Madden 07's Tony Bruno radio show in the franchise menus, once per week
+  --radio-show       Madden 07's Tony Bruno radio show in the franchise menus, once per week, and
+                     its EA SPORTS Radio screen (next, replay, music, volume) in Stats/Info
                      (default.xbe grows by 16 KB; adds data/spchfe07.dat, 229 MB; needs
                      "Madden NFL 07 (USA)" in the games folder)
   --online SERVER    Game Modes > Xbox Live goes to our own lobby server at this IPv4 address or
@@ -181,7 +182,7 @@ def main():
         run(os.path.join(P, 'year_base.py'), xbe, xbe, str(a.year))
     if a.radio_show:                      # last: it grows the XBE's final section
         g07 = os.path.join(a.games, 'Madden NFL 07 (USA)')
-        run(os.path.join(P, 'radio_show.py'), xbe, xbe, '--show', os.path.join(g07, 'default.xbe'))
+        run(os.path.join(P, 'radio_show.py'), xbe, xbe, '--show', os.path.join(g07, 'default.xbe'), '--controls')
         shutil.copyfile(os.path.join(g07, 'data', 'SPCHFEDT.dat'), os.path.join(out_data, 'spchfe07.dat'))
     if a.online:                          # after the rest: the order tested on the Xbox (release XBE + online.py)
         args = [os.path.join(P, 'online.py'), xbe, xbe, a.online]
@@ -287,6 +288,12 @@ def main():
     if a.demo_delay:
         run(os.path.join(P, 'press_start_timer.py'), os.path.join(stock, 'uis_all.dat'),
             os.path.join(out_data, 'uis_all.dat'), str(a.demo_delay))
+
+    # 6a. 07's EA SPORTS Radio screen, on a new row in Franchise > Stats/Info (uis_all.dat)
+    if a.radio_show:
+        uis = os.path.join(out_data, 'uis_all.dat')
+        run(os.path.join(P, 'radio_screen.py'), os.path.join(g07, 'data', 'uis_all.dat'),
+            uis if os.path.exists(uis) else os.path.join(stock, 'uis_all.dat'), uis, '--slot', '53', '--menu')
 
     # 6b. Commanders' menu logo and helmet (UNIFORMS.dat's LZH1 also runs the stock XBE's code)
     if a.commanders_logo:

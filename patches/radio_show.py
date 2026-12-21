@@ -27,6 +27,8 @@ played and moves it on when Tony stops talking. The menus' "start the music" (0x
 through the show's gate, which keeps the music off while a show plays. The entry points are printed, for
 tools/xemu_call.py.
 
+--controls (with --show) adds what 07's radio screen needs: radio_screen.py puts the screen in the menus.
+
 --test-draft makes the fantasy draft's "on the clock" announcement (0x145660) fire two of the
 show's events instead, with the parameters 07 was seen to use: event 7 (0x03000000) and event
 0x10 (8, 2, 4). It's only there to hear whether the show's audio plays in 09.
@@ -91,14 +93,16 @@ def fire(at, event, params):
 SHOW_VA = 0x81a000
 UPDATE_TAIL_VA = 0x2b4d47      # end of the menu speech update, 0x2b4d20
 MUSIC_START_VA = 0x2a37a0      # the menus' "start the music"
+COMMAND_SLOT_VA = 0x1ce91c + 4 * 0x233     # script command 0x235 in the switch at 0x1ccac3
+SCREEN_JA_VA = 0x18fdae        # ja past the end of group 17's screen switch
 
 
-def add_show(buf, m07):
+def add_show(buf, m07, controls=False):
     """Grow the last section to hold 07's show code at SHOW_VA. Returns its entry points."""
     import os
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import radio_transplant
-    blob, names = radio_transplant.build(m07, SHOW_VA)
+    blob, names = radio_transplant.build(m07, SHOW_VA, controls)
     base = struct.unpack_from('<I', buf, 0x104)[0]
     head = struct.unpack_from('<I', buf, 0x120)[0] - base + 56 * (struct.unpack_from('<I', buf, 0x11c)[0] - 1)
     flags, va, vsize, raw, rsize = struct.unpack_from('<5I', buf, head)
@@ -115,6 +119,12 @@ def add_show(buf, m07):
     put(buf, UPDATE_TAIL_VA, bytes.fromhex('83c40cc3cc'), bytes([0xe9]) + rel(UPDATE_TAIL_VA, names['hook']))
     # the menus' "start the music" begins "mov dword ptr [0x7f3010], 1": go through the show's gate
     put(buf, MUSIC_START_VA, bytes.fromhex('c70510307f0001000000'), bytes([0xe9]) + rel(MUSIC_START_VA, names['gate']) + bytes([0x90] * 5))
+    if controls:
+        # script command 0x235 (index 0x233 in the switch's table) goes to the show instead of the exit
+        put(buf, COMMAND_SLOT_VA, struct.pack('<I', radio_transplant.COMMAND_EXIT), struct.pack('<I', names['case']))
+        # group 17's screen switch stops at entry 51: send the rest to a check for the radio screen
+        old = struct.pack('<i', radio_transplant.SCREEN_DEFAULT - (SCREEN_JA_VA + 6))
+        put(buf, SCREEN_JA_VA, b'\x0f\x87' + old, b'\x0f\x87' + struct.pack('<i', names['screen'] - (SCREEN_JA_VA + 6)))
     return names
 
 
@@ -134,7 +144,7 @@ def patch(buf, test_draft=False):
         put(buf, DRAFT_VA, bytes.fromhex('5657e8'), code)
 
 
-def main(src, dst, test_draft=False, m07=None):
+def main(src, dst, test_draft=False, m07=None, controls=False):
     with open(src, 'rb') as f:
         buf = bytearray(f.read())
     size = len(buf)
@@ -143,7 +153,7 @@ def main(src, dst, test_draft=False, m07=None):
     names = {}
     if m07:
         with open(m07, 'rb') as f:
-            names = add_show(buf, f.read())
+            names = add_show(buf, f.read(), controls)
     with open(dst, 'wb') as f:
         f.write(buf)
     print(f'wrote {dst} ({len(buf):,} bytes)' + (', with the draft test' if test_draft else ''))
@@ -152,7 +162,7 @@ def main(src, dst, test_draft=False, m07=None):
 
 
 if __name__ == '__main__':
-    args = [a for a in sys.argv[1:] if a != '--test-draft']
+    args = [a for a in sys.argv[1:] if a not in ('--test-draft', '--controls')]
     m07 = None
     if '--show' in args:
         i = args.index('--show')
@@ -160,4 +170,4 @@ if __name__ == '__main__':
         del args[i:i + 2]
     if len(args) != 2:
         raise SystemExit(__doc__)
-    main(args[0], args[1], '--test-draft' in sys.argv, m07)
+    main(args[0], args[1], '--test-draft' in sys.argv, m07, '--controls' in sys.argv)

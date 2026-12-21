@@ -121,6 +121,7 @@ def write_cfg(work, net=False):
     s = json.load(open(os.path.join(work, 'settings.json')))
     t = open(USER_CFG, encoding='utf8').read()
     t = toml_set(t, 'general', 'show_welcome', 'false')
+    t = toml_set(t, 'general.updates', 'check', 'false')     # its box takes the keys until it's closed
     # keys are posted to the window; without this xemu drops them once another window (e.g. a
     # second instance) has the focus
     t = toml_set(t, 'input', 'background_input_capture', 'true')
@@ -161,11 +162,17 @@ def boot(work, gdb=False, net=False):
 # ---- window, keys, screenshots ----------------------------------------------------
 
 
+PIDS = {}        # port -> PID once found: netstat takes 10 s or more when xemu has the CPU busy
+
+
 def listening_pid(port):
+    if port in PIDS:
+        return PIDS[port]
     out = subprocess.run(['netstat', '-ano', '-p', 'tcp'], capture_output=True, text=True).stdout
     for line in out.splitlines():
         if f':{port} ' in line and 'LISTEN' in line:
-            return int(line.split()[-1])
+            PIDS[port] = int(line.split()[-1])
+            return PIDS[port]
 
 
 def window():

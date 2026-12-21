@@ -24,7 +24,7 @@ Fixes and mods for the original-Xbox Madden NFL games (and, for Madden 09, the P
 | **Modern kickoff**: ball on the 35, the NFL's hybrid lineup with everyone held until the receiving team touches the ball, touchbacks to the 35, and a kick out of bounds to the receiving 40. Opt-in with `--modern-kickoff` | 09 | Xbox; PS2 gets the lineup only (ball on the 30), and needs the Xbox Madden 09's files to build it | Working on hardware; a kick landing short of the 20 still follows the stock rule; the PS2 lineup tested in PCSX2 |
 | **Modern extra points**: kicked from the 15 (a 33-yard kick); a two-point try stays on the 2. The ball moves when the offense calls its play, for the CPU too. Opt-in with `--modern-try` | 09 | Xbox only | Tested in xemu; waiting on hardware |
 | **Any jersey number** (0-99) at any position in the edit screen; rookies and signings keep traditional numbers. Opt-in with `--any-number` | 09 | Xbox only | Working on hardware |
-| **The Tony Bruno radio show** from Madden 07 in the franchise menus: a show each week built from the franchise's own storylines, then the music returns. Off by default (`build_all.py --radio-show`); needs a Madden 07 disc's files | 09 | Xbox only | Working on hardware |
+| **The Tony Bruno radio show** from Madden 07 in the franchise menus: a show each week built from the franchise's own storylines, then the music returns. Its EA SPORTS Radio screen (next, replay, music, volume) is in Stats/Info, after MisterAlex's PS2 version. Off by default (`build_all.py --radio-show`); needs a Madden 07 disc's files | 09 | Xbox only | The show works on hardware; the screen is tested in xemu, waiting on hardware |
 | **Online play without Xbox Live**: Madden 09's own online menus, lobby, invites and head-to-head games, through a small lobby server you run yourself. Off by default (`build_all.py --online <server IP>`) | 09 | Xbox only | A full game played between a real Xbox and xemu, in sync; a work in progress |
 | **The Commanders' W** in menus and on the white, burgundy and training camp helmets; classic Redskins teams keep their logo. Opt-in with `--commanders-logo` and your own image | 09 | Xbox only | Working on hardware; the alternate uniforms keep the old helmet |
 | **Custom loading and start screens** (the start screen shows only the middle of its image, and overlays sit in the top corners) | 09 | Xbox only | Working on hardware (bring your own image) |
@@ -117,7 +117,7 @@ The full notes, with addresses, are in [docs/findings.md §12](docs/findings.md#
 
 Add `--radio-show` to the `build_all.py` command. It needs your own copy of Madden 07 as well as 09, in the games folder as `Madden NFL 07 (USA)`. The build's `default.xbe` is 16,384 bytes larger than without it, and Madden 07's `SPCHFEDT.dat` is added to the `data` folder as `spchfe07.dat` (228,714,976 bytes). The stock speech file stays where it is. Leave the option out for a build without the show.
 
-What it doesn't have yet: a way to turn the show off in the game, and 07's radio screen for skipping or replaying a segment. A player whose surname EA never recorded gets no story.
+Franchise > Stats/Info gets a fourth row, EA SPORTS Radio, which opens Madden 07's own radio screen: next and replay for segments or songs, music instead of the show, and volume. **The screen is MisterAlex's idea and design:** MisterAlex had it running in PS2 Madden 09 first, and wrote up how it fits into the menus for the Xbox version. Now and then a press passes over a segment that Madden 07 has no recording for; the original's code does the same. A player whose surname EA never recorded gets no story.
 
 ## Online play is back, without Xbox Live
 
@@ -211,5 +211,7 @@ python tools/build_all.py --games "<folder with the extracted games>" --out buil
 | [`CLAUDE.md`](CLAUDE.md) | Orientation for AI coding agents working on this project |
 
 ## Credits and legal
+
+- **MisterAlex**, a PS2 Madden 09 modder: brought Madden 07's EA SPORTS Radio screen to Madden 09 first, on the PS2, and shared the notes the Xbox version is built on (the Stats/Info row, its action, and where the screen goes in the menu archive).
 
 Madden NFL is a trademark of Electronic Arts. This is an unofficial fan project and isn't affiliated with or endorsed by EA or the NFL. No EA code or data is distributed here. The scripts read and patch files from games you own, and fetch public ratings data from EA's website and coach photos from the teams' websites for personal use. The screenshots show the game running and are included only to illustrate the mods.
