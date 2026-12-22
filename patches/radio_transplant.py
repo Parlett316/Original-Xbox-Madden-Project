@@ -28,6 +28,7 @@ import sys
 CODE = (0x4f000, 0x51410)          # stubs, builder, player, step, start, stop
 SEARCH = (0x290960, 0x290996)      # name-table search (inlined in 09)
 STRINGS = (0x649f28, 0x64b000)     # the block's query strings
+SKIP, SKIP_END = 0x51410, 0x514b0  # next (esi 0) or previous (esi 1) segment, only for the radio screen's buttons
 
 # 07 function -> 09 function
 FUNCS = {
@@ -140,9 +141,13 @@ def walk(img, lo, hi):
     return insns, tables
 
 
-def build(m07, base):
-    """Return (bytes to place at `base`, {name: address}) for the relocated show."""
+def build(m07, base, controls=False):
+    """Return (bytes to place at `base`, {name: address}) for the relocated show.
+
+    controls adds what 07's EA SPORTS Radio screen needs (patches/radio_screen.py puts the screen
+    in the menus): the names 'case' and 'screen' are where radio_show.py sends 09's two switches."""
     img = Image(m07)
+    CODE = (globals()['CODE'][0], SKIP_END) if controls else globals()['CODE']
     code_at = base
     search_at = code_at + (CODE[1] - CODE[0] + 15 & ~15)
     strings_at = search_at + (SEARCH[1] - SEARCH[0] + 15 & ~15)
@@ -444,7 +449,140 @@ def build(m07, base):
     names = {name: place(va) for name, va in ENTRIES.items()}
     names.update(init=init_at, state=state_at, search=search_at, strings=strings_at, hook=hook_at,
                  gate=hook_at + labels['gate'])
-    return bytes(out) + init + bytes(h), names
+    blob = bytes(out) + init + bytes(h)
+    if controls:
+        blob += bytes(-len(blob) % 16)
+        extra, more = radio_controls(base + len(blob), place, playing, inside, state_at + 0x20)
+        blob += extra
+        names.update(more)
+    return blob, names
+
+
+COMMAND_EXIT = 0x1ce890         # 09's script command switch (0x1ccac3): the shared way out
+SCREEN_DEFAULT = 0x190039       # 09's group 17 screen switch (0x18fda0): no handler for this screen
+RADIO_SLOT = 53                 # the radio screen's number in uis_all.dat's group 17
+CURRENT_SCREEN, SEND = 0x8027cc, 0x381e30     # 07's 0x79fbb4 and 0x3480e0
+SELECT_QUERY = 0x6b5154         # 09's own "select %c into %d from %c" (07 pushes 0x69beac)
+SET_VOLUME = 0x37ba80           # 07's 0x341d40: (stream, channel, volume)
+NEXT_TRACK = 0x2a3ac0           # 07's 0x289ca0: change the menu song by +1 or -1
+
+
+def radio_controls(at, place, playing, inside, notify):
+    """07's radio command (0x1b55d0) and screen handler (0x17f8d0), written again for 09.
+
+    case: 09's script command 0x235, which 09 leaves empty. Its argument is 1 listen to the show,
+    2 listen to music, 3 next, 4 previous; 0 (start when the menus open) is the hook's job.
+    screen: the radio screen's own commands. 0x80000001 asks whether the show is playing,
+    0x80000006 whether there can be one, and 0x80000004 and 5 attach and detach the callback that
+    tells the screen things changed.
+    0x80000002 sets the show's volume from the setting the slider has just written (SOPT.OTBE)."""
+    code, labels, fix = bytearray(), {}, []
+
+    def b(h):
+        code.extend(bytes.fromhex(h))
+
+    def a32(v):
+        code.extend(struct.pack('<I', v))
+
+    def go(op, to):                                 # call, jmp or jcc, always near
+        b(op)
+        code.extend(bytes(4))
+        fix.append((len(code), to))
+
+    def mark(name):
+        labels[name] = len(code)
+
+    mark('case')
+    b('8b4500')                                     # mov eax, [ebp]: the argument
+    go('e8', 'command')
+    go('e9', COMMAND_EXIT)
+
+    mark('command')
+    b('56')                                         # push esi
+    b('33f6')                                       # xor esi, esi
+    b('83f803')                                     # cmp eax, 3
+    go('0f84', 'skip')
+    b('46')                                         # inc esi
+    b('83f804')                                     # cmp eax, 4
+    go('0f84', 'skip')
+    b('83f801')                                     # cmp eax, 1
+    go('0f84', 'listen')
+    b('83f802')                                     # cmp eax, 2
+    go('0f84', 'music')
+    b('5ec3')                                       # pop esi; ret
+    mark('skip')
+    b('803d'), a32(playing), b('00')                # cmp byte ptr [playing], 0
+    go('0f84', 'track')
+    go('e8', place(SKIP))                           # call next or previous segment
+    b('5ec3')
+    mark('track')
+    b('33c0402bc62bc650')                           # xor eax, eax; inc eax; sub eax, esi; sub eax, esi; push eax
+    go('e8', NEXT_TRACK)
+    b('83c4045ec3')                                 # add esp, 4; pop esi; ret
+    mark('listen')
+    b('6a01')                                       # push 1: play even if it has been played
+    go('e8', place(ENTRIES['start']))
+    b('83c4045ec3')
+    mark('music')
+    b('803d'), a32(playing), b('00')
+    go('0f84', 'done')
+    go('e8', place(ENTRIES['stop']))
+    go('e8', FUNCS[0x289900])                       # stop the music, then start it, as the hook does after a show
+    go('e8', FUNCS[0x289960])                       # (through the gate: this week's show has had its start)
+    mark('done')
+    b('5ec3')
+
+    mark('screen')                                  # ecx = screen number, ebp = command, edx = where the answer goes
+    b('83f9') , code.append(RADIO_SLOT)             # cmp ecx, 53
+    go('0f85', SCREEN_DEFAULT)
+    b('8d85ffffff7f')                               # lea eax, [ebp + 0x7fffffff]: 0x80000001 -> 0
+    b('83f805')                                     # cmp eax, 5
+    go('0f87', SCREEN_DEFAULT)
+    b('0fb60d'), a32(playing)                       # movzx ecx, byte ptr [playing]
+    b('85c0')                                       # test eax, eax
+    go('0f84', 'answer')
+    b('0fb60d'), a32(inside)                        # movzx ecx, byte ptr [inside]
+    b('83f805')
+    go('0f84', 'answer')
+    b('83f803')                                     # cmp eax, 3: attach the callback
+    go('0f84', 'attach')
+    b('83f801')                                     # cmp eax, 1: the volume
+    go('0f84', 'volume')
+    b('83f804')                                     # cmp eax, 4: detach it
+    go('0f85', 'yes')
+    b('c705'), a32(notify), a32(0)                  # mov dword ptr [callback], 0
+    go('e9', 'yes')
+    mark('attach')
+    b('c705'), a32(notify)                          # mov dword ptr [callback], notify
+    callback = len(code)
+    a32(0)
+    go('e9', 'yes')
+    mark('volume')                                  # 07's 0x17f7b0, without its branch for game mode 9
+    b('803d'), a32(playing), b('00')
+    go('0f84', 'yes')
+    b('6a008bc4')                                   # push 0; mov eax, esp: the volume
+    b('68'), code.extend(b'SOPT')
+    b('50')                                         # push eax
+    b('68'), code.extend(b'OTBE')
+    b('68'), a32(SELECT_QUERY), b('6a00')           # push query; push 0
+    go('e8', FUNCS[0x3e5fb0])
+    b('83c414')                                     # add esp, 0x14
+    b('6a00ff35'), a32(GLOBALS[0x790354])           # push 0; push [speech stream]
+    go('e8', SET_VOLUME)
+    b('83c40c')                                     # add esp, 0xc
+    go('e9', 'yes')
+    mark('answer')
+    b('890a')                                       # mov [edx], ecx
+    mark('yes')
+    b('b0015f5e5d5bc3')                             # mov al, 1; pop edi; pop esi; pop ebp; pop ebx; ret
+    mark('notify')                                  # 07's 0x17f850: send 0x80000049 to the screen in use
+    b('6a006a006849000080ff35'), a32(CURRENT_SCREEN)     # push 0; push 0; push 0x80000049; push [screen]
+    go('e8', SEND)
+    b('83c410c3')                                   # add esp, 0x10; ret
+    struct.pack_into('<I', code, callback, at + labels['notify'])
+    for end, to in fix:
+        struct.pack_into('<i', code, end - 4, (labels[to] if isinstance(to, str) else to - at) - end)
+    return bytes(code), {'case': at, 'command': at + labels['command'], 'screen': at + labels['screen']}
 
 
 if __name__ == '__main__':

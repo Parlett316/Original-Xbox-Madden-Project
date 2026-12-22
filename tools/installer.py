@@ -662,7 +662,8 @@ MODS = [
     ('music', 'Sound', 'Soundtracks from Madden 2005 to 08',
      'All 154 songs from the older games, in the music menu as four extra soundtracks.'),
     ('radio_show', 'Sound', 'Tony Bruno radio show',
-     "Madden 07's sports-radio show plays in the franchise menus, once a week, with your league's news."),
+     "Madden 07's sports-radio show plays in the franchise menus, once a week, with your league's news. "
+     'Stats/Info gets its EA SPORTS Radio screen: next, replay, music and volume.'),
     ('save_unlock', 'Extras', 'Load edited saves',
      'Lets the game load franchise saves changed with PC tools. Leave it off unless you edit saves.'),
     ('optional_fullback', 'Extras', 'Teams without a fullback',
