@@ -1,20 +1,8 @@
 # Outstanding work
 
-A running checklist of what's still open, so work can pick up in a new chat. Last updated 2026-12-21. Background and addresses are in [roadmap.md](roadmap.md) and [findings.md](findings.md). Tick items off or delete them as they're done.
+A running checklist of what's still open, so work can pick up in a new chat. Last updated 2026-12-22. Background and addresses are in [roadmap.md](roadmap.md) and [findings.md](findings.md). Tick items off or delete them as they're done.
 
 ## Waiting on an Xbox test
-
-**EA SPORTS Radio screen (2026-12-21).** The release command's build with the screen, `patched/radio_release/`. Four files go over the v1.0 folder on the Xbox; the other 15 are identical to v1.0's:
-
-| File | Size | SHA-1 |
-|---|---|---|
-| `default.xbe` | 7,782,400 bytes | `8c664814e5d49b43dadb26ddc794db50025b5e02` |
-| `data/uis_all.dat` | 10,362,564 bytes | `4e0de8018c258411e1f5b7d97d41ebae1e5cc316` |
-| `data/fe.qkl` | 10,424,200 bytes | `8daa8eab4e823a0f5dabc23f78fb94a4f9d2d9a8` |
-| `data/game.qkl` | 15,884,437 bytes | `30564122687441b707b1f3008caec34c80697026` |
-
-- [ ] Franchise > Stats/Info > EA SPORTS Radio opens and Back leaves it; Next, Replay, Play Music and Listen to EA SPORTS Radio work; the volume is audible; X (Help) does something or nothing; the show starts again after a simmed week.
-- [ ] The same XBE on the Xbox 360, if one is at hand.
 
 **Modern tries (2026-12-01, `--modern-try`, `patches/try_spot.py`, findings §8 "Tries").** An extra point is snapped from the 15 (a 33-yard kick), a two-point try from the 2. The ball moves when the offense's play loads (`0x258f70`, CPU and human): the field-goal formation (`SETL` 38, fakes included) moves it from the 2 to the 15, any other play from the 15 back to the 2, and a spot a penalty moved stays put. In xemu: on my try the play-call screen opened with the ball on the 15 (the field goal is the default play), a goal-line call moved it to the 2, and a delay of game then put it on the 7; the CPU's try lined up on the 15 and its kick was good, then a normal kickoff from the 35. The HUD's "BALL" keeps the number from when the play-call screen opened (15 after switching to a two-point play). The cave is at `0x819a00` in `.XTLID`, below the moved header-page block; the release chain plus `--modern-try` reproduces the release XBE except for the hook, the cave and the digests.
 - [ ] **On the Xbox:** `patched/try_test/default.xbe` (7,782,400 bytes, SHA-1 `8a0c43992423118a2992c3b0f03b9490b01cc539`) is the release command's XBE (`a46fad7d…`) plus `--modern-try`; it replaces only `default.xbe` in the v1.0 folder. Check: your extra point lines up on the 15; a goal-line or other non-kick play on the try lines up on the 2 and counts 2 points; a CPU extra point from the 15; a fake field goal runs from the 15. More xemu runs with this XBE (2026-12-01): the CPU kicked from the 15 twice (good both times); Fake FG - Run called with the ball on the 2 moved it to the 15 and lined up there; HB Dive from the 15 moved it to the 2, lined up and ran from there (stopped short twice: keyboard play, so a two-pointer that scores is still unseen; scoring is stock code). Not seen yet: a CPU going for two (setting the score by memory didn't work: `0x7f43f8` isn't the score the CPU or the HUD reads), and an audible on a try (X did nothing in the field-goal formation).
@@ -23,6 +11,7 @@ A running checklist of what's still open, so work can pick up in a new chat. Las
 **Xbox 360 (2026-11-22).** The 360's backward-compatibility emulator won't run code in the XBE's header page, where six patches keep their caves ([findings §15](findings.md#15-running-on-an-xbox-360-09)). `build_all.py --xbox360` (`patches/xbox360.py`, also a tick in `build_gui.py` and the installer) moves them to the end of `.XTLID`. The v1.0 XBE moved this way boots on the user's hacked 360 and simmed a franchise into the offseason with everything working; it reaches the main menu in xemu. `patched/x360_test/` holds the 17 test XBEs.
 - [x] **The moved XBE on the original Xbox (the user, 2026-12-01):** `test17_v1_moved` works there. The move is now the default in `build_all.py`, the build window and the installer (`--no-xbox360` opts out). The release command's XBE steps, rebuilt with the move, give that exact file (`a46fad7d…`).
 - [x] **Online play on the 360 (the user, 2026-11-22):** the 360 (`patched/online_remmy_360/default.xbe`: the online build moved for the 360, server `md09.duckdns.org`, name RemmyRock) played an online game against the user's original Xbox, both on the home LAN, through the Unraid lobby server. Over the internet is still untried.
+- [ ] **The EA SPORTS Radio screen's XBE on the 360** (`patched/radio_release/default.xbe`, SHA-1 `8c664814…`; works on the original Xbox, 2026-12-22), if one is at hand.
 - `season17.py`'s error exit was a short jump out of range (findings §15); now a near jump, so the release command's `default.xbe` no longer matches v1.0's byte for byte (the 17-game cave only).
 
 **Installer for newcomers (2026-11-22).** Double-clicking `Install Madden 09 Mods.bat` checks for Python 3.10+ with tkinter (offering `winget install Python.Python.3.13`), installs `requirements.txt` and opens `tools/installer.py`, in four steps:

@@ -81,7 +81,7 @@ Effort is a rough estimate. "Unknown" means nobody has looked yet, so the first 
 - **Improved textures generally** (sharper uniforms, fields, menus). Unknown: the tools can replace textures, but larger ones may not fit the Xbox's memory or the file's slots. A single replaced texture would be a cheap first test.
 - **Older stadiums and uniforms in 09.** Judged not realistic, not tested: art formats changed between years.
 - **Commentary.** New names need recorded audio, and the announcers only have 2008-era names, but existing clips can be reused for a team ([findings §10](findings.md#10-commentary-team-names-09)).
-- **The radio show (the Tony Bruno Show, 2005 to 07): done as a test build (2026-11-11).** 07's show code and audio run in 09's franchise menus on hardware ([findings §12](findings.md#12-the-radio-show-2005-to-07), README). Left: a `build_all.py` option, an off switch, and 07's radio screen for skipping or replaying a segment.
+- **The radio show (the Tony Bruno Show, 2005 to 07): done as a test build (2026-11-11).** 07's show code and audio run in 09's franchise menus on hardware ([findings §12](findings.md#12-the-radio-show-2005-to-07), README). Since done: the `build_all.py --radio-show` option, and 07's EA SPORTS Radio screen under Stats/Info, after MisterAlex's PS2 version (on the Xbox 2026-12-22).
 - **Newspaper storylines.** Not looked at. 09 still ships the story text files, and its story engine still runs, as the radio show found.
 
 ### Music
