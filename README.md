@@ -4,7 +4,7 @@ Fixes and mods for the original-Xbox Madden NFL games (and, for Madden 09, the P
 
 > **Just want to play?** [Download the ZIP](https://github.com/Parlett316/Original-Xbox-Madden-Project/archive/refs/heads/main.zip), unzip it, and double-click **Install Madden 09 Mods.bat**. It asks where your Madden is (your PC or your Xbox), which mods you want, and puts a modded copy next to your original. It runs on an Xbox, in xemu, and on a modded **Xbox 360** too. Got the **PS2** version? The installer makes a modded disc image of it, with the mods the PS2 has so far ([Playing on a PS2](#playing-on-a-ps2)). See [Easy install](#easy-install-start-here).
 
-**Release v1.0** (2026-11-20): one `build_all.py` command builds everything below that's on the author's Xbox, byte for byte. The command and the install list are in [docs/release.md](docs/release.md).
+**Release v1.0** (2026-11-20): one `build_all.py` command builds everything below that's on the author's Xbox, byte for byte. The command and the install list are in [docs/release.md](docs/release.md). Since then the same command also builds the EA SPORTS Radio screen (tested on the Xbox 2026-12-22).
 
 | Feature | Games | Console | Status |
 |---|---|---|---|
@@ -21,11 +21,11 @@ Fixes and mods for the original-Xbox Madden NFL games (and, for Madden 09, the P
 | **Progression tuning**: 2005's in-season progression, or a "performance" mode where good seasons develop players, bad ones cost them, and 99s stay rare | 09 | Xbox and PS2 (needs the Xbox Madden 2005's files) | Working on hardware; `performance` is the default (results in [docs/findings.md](docs/findings.md)); PS2 tested in PCSX2 |
 | **Edited franchise saves**: load a save changed on a PC; opt-in with `--save-unlock` | 09 | Xbox only | Load, save and reload tested on hardware with a jersey edit only |
 | **Al Michaels says "Washington"** for the Commanders instead of "the home team"; classic Redskins teams keep "Redskins". Opt-in with `--commanders-commentary` | 09 | Xbox only | Working on hardware |
-| **Modern kickoff**: ball on the 35, the NFL's hybrid lineup with everyone held until the receiving team touches the ball, touchbacks to the 35, and a kick out of bounds to the receiving 40. Opt-in with `--modern-kickoff` | 09 | Xbox; PS2 gets the lineup only (ball on the 30), and needs the Xbox Madden 09's files to build it | Working on hardware; a kick landing short of the 20 still follows the stock rule; the PS2 lineup tested in PCSX2 |
+| **Modern kickoff**: ball on the 35, the NFL's hybrid lineup with everyone held until the receiving team touches the ball, touchbacks to the 35, and a kick out of bounds to the receiving 40. Opt-in with `--modern-kickoff` | 09 | Xbox; PS2 gets the lineup only (ball on the 30), and needs the Xbox Madden 09's files to build it | Working on hardware (09's kickoffs never land short of the 20, so that rule isn't needed); the PS2 lineup tested in PCSX2 |
 | **Modern extra points**: kicked from the 15 (a 33-yard kick); a two-point try stays on the 2. The ball moves when the offense calls its play, for the CPU too. Opt-in with `--modern-try` | 09 | Xbox only | Tested in xemu; waiting on hardware |
 | **Any jersey number** (0-99) at any position in the edit screen; rookies and signings keep traditional numbers. Opt-in with `--any-number` | 09 | Xbox only | Working on hardware |
-| **The Tony Bruno radio show** from Madden 07 in the franchise menus: a show each week built from the franchise's own storylines, then the music returns. Its EA SPORTS Radio screen (next, replay, music, volume) is in Stats/Info, after MisterAlex's PS2 version. Off by default (`build_all.py --radio-show`); needs a Madden 07 disc's files | 09 | Xbox only | Works on hardware, the screen too |
-| **Online play without Xbox Live**: Madden 09's own online menus, lobby, invites and head-to-head games, through a small lobby server you run yourself. Off by default (`build_all.py --online <server IP>`) | 09 | Xbox only | A full game played between a real Xbox and xemu, in sync; a work in progress |
+| **The Tony Bruno radio show** from Madden 07 in the franchise menus: a show each week built from the franchise's own storylines, then the music returns. Madden 07's **EA SPORTS Radio screen** (next or replay a segment, music instead, volume) is under Stats/Info, after MisterAlex's PS2 version ([details](#the-tony-bruno-show-is-back)). Off by default (`build_all.py --radio-show`); needs a Madden 07 disc's files | 09 | Xbox only | Working on hardware, the radio screen too |
+| **Online play without Xbox Live**: Madden 09's own online menus, lobby, invites and head-to-head games, through a small lobby server you run yourself. Off by default (`build_all.py --online <server IP>`) | 09 | Xbox only | Full games played between a real Xbox and xemu, and between a real Xbox and a 360 on a home network; games between two real consoles sometimes freeze, still being chased |
 | **The Commanders' W** in menus and on the white, burgundy and training camp helmets; classic Redskins teams keep their logo. Opt-in with `--commanders-logo` and your own image | 09 | Xbox only | Working on hardware; the alternate uniforms keep the old helmet |
 | **Custom loading and start screens** (the start screen shows only the middle of its image, and overlays sit in the top corners) | 09 | Xbox only | Working on hardware (bring your own image) |
 | **Dashboard rename** so the modded copy sits next to the stock game | 07–09 | Xbox only | Working on hardware |
@@ -97,7 +97,7 @@ In the installer, choose **The PS2 version** in step 1 and pick your disc image;
 
 ## The Tony Bruno Show is back
 
-Madden 2005, 06 and 07 had EA SPORTS Radio in franchise mode: Tony Bruno talking about last week's games, taking calls, interviewing coaches and running trivia. Madden 08 and 09 dropped it. It now plays in Madden 09's franchise menus again, on a real Xbox, with today's rosters. In one test franchise he reported that Rhamondre Stevenson of the Patriots was unhappy about his playing time.
+Madden 2005, 06 and 07 had EA SPORTS Radio in franchise mode: Tony Bruno talking about last week's games, taking calls, interviewing coaches and running trivia. Madden 08 and 09 dropped it. It now plays in Madden 09's franchise menus again, on a real Xbox, with today's rosters, and Madden 07's EA SPORTS Radio screen is back too, so you can skip, replay or turn it off. In one test franchise he reported that Rhamondre Stevenson of the Patriots was unhappy about his playing time.
 
 Each week you get one show when you reach the franchise menu: an intro, a few segments, a sign-off, and then the menu music comes back. Nothing plays on the load screens, in a fantasy draft or while weeks are simulating.
 
@@ -109,7 +109,8 @@ The roadmap had this down as unrealistic: the show is game code plus audio, and 
 2. **09 can still play the audio.** The show's clips are in the same format as the play-by-play commentary, and 09 kept the whole speech engine. With 07's file loaded and one event fired by hand, 09 picked the clips but stayed silent: its menus only turn the speech volume up for the draft's "on the clock" line. With that check removed, Tony asked a caller how heavy a football is.
 3. **09 never stopped writing the show.** Its story engine still adds a row to the franchise save whenever something newsworthy happens, for a radio show nobody plays. Madden 07's code turned those rows into a week's show. That code is gone from 09.
 4. **07's show code moves across.** It is one block of about 10 KB that calls eight functions in the rest of the game. Seven of them are still in 09, byte for byte apart from addresses, and the eighth is 54 bytes. `patches/radio_transplant.py` copies the block out of a Madden 07 XBE and fixes every call, jump table, string and variable so it runs inside 09's. It stops if it finds an address it can't account for.
-5. **The rest is new.** 07 started the show from a radio screen that 09 doesn't have, so a small hook decides when it plays. Getting that right took several rounds on the console: Tony talking over the load screen, a show that played twice, a new show for every week of a season sim, and players called by the wrong name ("Mike Brown" for Chase Brown, because the old commentary IDs point at 2006 players). He now uses surnames only.
+5. **The rest is new.** 07 started the show from its radio screen, which 09 didn't have, so a small hook decides when it plays. Getting that right took several rounds on the console: Tony talking over the load screen, a show that played twice, a new show for every week of a season sim, and players called by the wrong name ("Mike Brown" for Chase Brown, because the old commentary IDs point at 2006 players). He now uses surnames only.
+6. **The radio screen came from the PS2.** MisterAlex, a PS2 Madden 09 modder, got 07's EA SPORTS Radio screen running in PS2 Madden 09 first and wrote up how it fits into 09's menus: a fourth row under Stats/Info, the action behind it, and where the screen goes in the menu archive. The Xbox version follows those notes. `patches/radio_screen.py` moves 07's screen into 09's menu archive and adds the row, and a few more patches give 09's XBE the screen's controls: the next and replay buttons, music instead of the show, and volume, which reads and saves 09's own setting.
 
 The full notes, with addresses, are in [docs/findings.md §12](docs/findings.md#12-the-radio-show-2005-to-07).
 
@@ -117,7 +118,17 @@ The full notes, with addresses, are in [docs/findings.md §12](docs/findings.md#
 
 Add `--radio-show` to the `build_all.py` command. It needs your own copy of Madden 07 as well as 09, in the games folder as `Madden NFL 07 (USA)`. The build's `default.xbe` is 16,384 bytes larger than without it, and Madden 07's `SPCHFEDT.dat` is added to the `data` folder as `spchfe07.dat` (228,714,976 bytes). The stock speech file stays where it is. Leave the option out for a build without the show.
 
-Franchise > Stats/Info gets a fourth row, EA SPORTS Radio, which opens Madden 07's own radio screen: next and replay for segments or songs, music instead of the show, and volume. **The screen is MisterAlex's idea and design:** MisterAlex had it running in PS2 Madden 09 first, and wrote up how it fits into the menus for the Xbox version. Now and then a press passes over a segment that Madden 07 has no recording for; the original's code does the same. A player whose surname EA never recorded gets no story.
+### The radio screen
+
+The same option adds a fourth row to Franchise > Stats/Info, **EA SPORTS Radio**, which opens Madden 07's own radio screen:
+
+- **Play Next Segment** and **Replay Last Segment** (or the next and previous song while music plays)
+- **Play Music** instead of the show, and **Listen to EA SPORTS Radio** to go back to it
+- **Volume**, with the equalizer moving along; leaving after a change offers to save your settings
+
+The show keeps playing after you leave the screen, and Newspaper is still on its own row. **The screen is MisterAlex's idea and design:** MisterAlex had it running in PS2 Madden 09 first and wrote up how it fits into the menus for the Xbox version. It works on a real Xbox (2026-12-22).
+
+Now and then a press passes over a segment that Madden 07 has no recording for; the original's code does the same. A player whose surname EA never recorded gets no story. The offseason menu has no radio row, because Madden 07 had no show then either.
 
 ## Online play is back, without Xbox Live
 
@@ -203,7 +214,7 @@ python tools/build_all.py --games "<folder with the extracted games>" --out buil
 
 | Path | Contents |
 |---|---|
-| [`patches/`](patches/README.md) | XBE patches (awareness fix, rename, 17-game season, save unlock, 7-team playoffs, optional fullback), music import, progression tables, `fe.qkl` sync |
+| [`patches/`](patches/README.md) | XBE patches (awareness fix, rename, 17-game season, save unlock, 7-team playoffs, optional fullback, kickoff and extra-point rules, the radio show and its screen, online play), music import, progression tables, `fe.qkl` sync |
 | [`patches/loadscreen/`](patches/loadscreen/README.md) | Loading and start screen packers, TERF/MMAP/LZH1 helpers |
 | [`roster/`](roster/README.md) | EA ratings and headshot fetchers, the roster builder, 2026 coaching staffs (`coaches.py`, photo and record fetchers), TDB database library |
 | [`tools/`](tools/) | `build_all.py` (one-command build), `build_ps2.py` (a modded PS2 disc image), `franchise_report.py` and `save_diff.py` (compare franchise saves), `save_jump.py` (jump a franchise to a later week), `xdis.py` (XBE disassembly helper), `make_xiso.py` and `xbox_hdd.py` (disc image and save access for testing in xemu) |
@@ -212,6 +223,8 @@ python tools/build_all.py --games "<folder with the extracted games>" --out buil
 
 ## Credits and legal
 
-- **MisterAlex**, a PS2 Madden 09 modder: brought Madden 07's EA SPORTS Radio screen to Madden 09 first, on the PS2, and shared the notes the Xbox version is built on (the Stats/Info row, its action, and where the screen goes in the menu archive).
+- **MisterAlex**, a PS2 Madden 09 modder: brought Madden 07's EA SPORTS Radio screen to Madden 09 first, on the PS2, and shared the notes the Xbox version is built on (the Stats/Info row, its action, and where the screen goes in the menu archive). The radio screen in the Tony Bruno Show is MisterAlex's idea and design.
+- **[nflverse](https://github.com/nflverse)**: the real player stats, rosters for the classic teams' names, and the 2026 schedule.
+- **[breakin-in](https://github.com/riperiperi/breakin-in)**, a server for The Sims: Bustin' Out: its notes on EA's Aries lobby protocol were the starting point for the online lobby server.
 
 Madden NFL is a trademark of Electronic Arts. This is an unofficial fan project and isn't affiliated with or endorsed by EA or the NFL. No EA code or data is distributed here. The scripts read and patch files from games you own, and fetch public ratings data from EA's website and coach photos from the teams' websites for personal use. The screenshots show the game running and are included only to illustrate the mods.
